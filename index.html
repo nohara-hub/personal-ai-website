@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; worker-src 'self' blob:; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://cdn.jsdelivr.net blob: 'wasm-unsafe-eval'; connect-src 'self' blob: https://raw.githubusercontent.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://personal-ai-website.godanimeindian.workers.dev https://api.z.ai https://api.siliconflow.com https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.mistral.ai https://api.cerebras.ai https://router.huggingface.co https://btokxysmxvjsibprfjyi.supabase.co">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; worker-src 'self' blob:; img-src 'self' blob: data: https://www.google.com https://*.gstatic.com; media-src 'self' blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://cdn.jsdelivr.net blob: 'wasm-unsafe-eval'; connect-src 'self' blob: https://raw.githubusercontent.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://personal-ai-website.godanimeindian.workers.dev https://api.z.ai https://api.siliconflow.com https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.mistral.ai https://api.cerebras.ai https://router.huggingface.co https://btokxysmxvjsibprfjyi.supabase.co https://api.github.com">
 <script type="importmap">{"imports":{"onnxruntime-web/wasm":"https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/esm/ort.wasm.min.js"}}</script>
 <title>Mera AI Dost — AI chat in Hindi and Hinglish</title>
 <meta name="description" content="Ask in Hindi or Hinglish, by typing or speaking. Free AI chat you can install on your phone.">
@@ -145,7 +145,7 @@ const get=(k,d="")=>{try{return localStorage.getItem(k)??d}catch{return d}};
 const put=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}};
 const json=k=>{try{const v=JSON.parse(get(k,"[]"));return Array.isArray(v)?v:[]}catch{return[]}};
 
-const SB="https://btokxysmxvjsibprfjyi.supabase.co", SBA="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ0b2t4eXNteHZqc2licHJmanl5aSIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNzY3ODQzODA1NCwiZXhwIjoyMTEzNDE0MDU0fQ.k1sgfZ_mE6CGidGQ9WA6yaVmdnNZiafGxFO5ioiXwSo";
+const SB="https://btokxysmxvjsibprfjyi.supabase.co https://api.github.com", SBA="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ0b2t4eXNteHZqc2licHJmanl5aSIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNzY3ODQzODA1NCwiZXhwIjoyMTEzNDE0MDU0fQ.k1sgfZ_mE6CGidGQ9WA6yaVmdnNZiafGxFO5ioiXwSo";
 let sbUser=null; try{sbUser=JSON.parse(get("sbUser","null"))}catch{}
 const sbH=()=>({apikey:SBA,Authorization:"Bearer "+(sbUser?.access_token||SBA),"Content-Type":"application/json"});
 async function sbFresh(){const t=sbUser?.access_token;if(!t||!sbUser.refresh_token)return;try{if(JSON.parse(atob(t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).exp*1000>Date.now()+60000)return;
@@ -394,6 +394,9 @@ $("skillfile").onchange=async e=>{const f=e.target.files[0];if(!f)return;const t
 $("skillrepo").onclick=async()=>{let u=prompt("GitHub repo ka link dalo");if(!u)return;const m=u.match(/github\.com\/([^/]+)\/([^/#]+)/);if(!m){alert("GitHub repo link dalo");return}
 for(const f of ["SKILL.md","README.md"]){try{const r=await fetch(`https://raw.githubusercontent.com/${m[1]}/${m[2].replace(/\.git$/,"")}/HEAD/${f}`);if(r.ok){const t=await r.text();const c=json("skills");c.push([m[2],t.slice(0,8000),1]);put("skills",JSON.stringify(c));showSkills();alert("Repo skill jud gayi");return}}catch(e){}}
 alert("Repo mein SKILL ya README nahi mila")};
+document.querySelectorAll("#conns a").forEach(a=>{if(a.href.includes("github.com")){a.removeAttribute("href");a.querySelector("button").textContent=get("ghtoken")?"Connected ✓":"Connect";
+a.onclick=async()=>{let t=get("ghtoken");if(!t){t=prompt("GitHub token dalo (github.com Settings > Developer settings > Tokens). Password mat dalo.");if(!t)return}
+try{const r=await fetch("https://api.github.com/user",{headers:{Authorization:"Bearer "+t}});if(!r.ok)throw 0;const u=await r.json();put("ghtoken",t);put("ghuser",u.login);a.querySelector("button").textContent="Connected ✓ "+u.login;notice("GitHub jud gaya: "+u.login)}catch(e){notice("Token galat hai, phir try karo")}}};});
 const sendIcon=$("send").innerHTML;
 const grow=()=>{const b=$("box");b.style.height="auto";b.style.height=Math.min(b.scrollHeight,150)+"px";bar.classList.toggle("has",!!b.value.trim()||!!pendingFile)};
 function menu(o){$("menu").hidden=$("shade").hidden=!o;
