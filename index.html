@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; worker-src 'self'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self' https://personal-ai-website.godanimeindian.workers.dev https://api.z.ai https://api.siliconflow.com https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.mistral.ai https://api.cerebras.ai https://router.huggingface.co">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; worker-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self' https://personal-ai-website.godanimeindian.workers.dev https://api.z.ai https://api.siliconflow.com https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.mistral.ai https://api.cerebras.ai https://router.huggingface.co">
 <title>Mera AI Dost — Hindi aur Hinglish AI chat</title>
 <meta name="description" content="Hindi ya Hinglish mein sawal poocho. Free AI chat, phone mein install kar sakte ho.">
 <meta property="og:title" content="Mera AI Dost"><meta property="og:description" content="Hindi aur Hinglish mein free AI chat">
@@ -244,11 +244,31 @@ $("file").onchange=()=>{const f=$("file").files[0];if(!f)return;
  const rd=new FileReader();rd.onload=()=>{pendingFile={name:f.name,mime:f.type||"text/plain",data:String(rd.result).split(",")[1]};$("attach").textContent="📎✓";$("box").placeholder="File lag gayi: "+f.name};rd.readAsDataURL(f);};
 $("speakall").textContent=get("autospeak")==="1"?"🔊":"🔇";
 $("speakall").onclick=()=>{const on=get("autospeak")==="1";put("autospeak",on?"":"1");$("speakall").textContent=on?"🔇":"🔊";if(on){speechSynthesis.cancel();if(curAudio)curAudio.pause()}};
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-if(!SR)$("mic").hidden=true;else{const r=new SR();r.lang="hi-IN";
- r.onresult=e=>{$("box").value=($("box").value+" "+e.results[0][0].transcript).trim();grow()};
- r.onend=()=>$("mic").classList.remove("on");
- $("mic").onclick=()=>{try{r.start();$("mic").classList.add("on")}catch{r.stop()}}}
+let recorder=null,chunks=[];
+$("mic").onclick=async()=>{
+ if(recorder&&recorder.state==="recording"){recorder.stop();return}
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  recorder=new MediaRecorder(stream);chunks=[];
+  recorder.ondataavailable=e=>chunks.push(e.data);
+  recorder.onstop=async()=>{
+   stream.getTracks().forEach(t=>t.stop());$("mic").classList.remove("on");$("box").placeholder="Awaaz ko text bana raha hoon…";
+   const blob=new Blob(chunks,{type:recorder.mimeType||"audio/webm"});
+   const rd=new FileReader();
+   rd.onload=async()=>{
+    try{
+     const r=await fetch(API.replace("/api/chat","/api/stt"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mime:blob.type,data:String(rd.result).split(",")[1]})});
+     const j=await r.json().catch(()=>({}));
+     if(j.text){$("box").value=($("box").value+" "+j.text).trim();grow()}
+     else alert("Awaaz samajh nahi aayi, phir bolo.");
+    }catch(e){alert("Awaaz nahi gayi, net check karo.")}
+    $("box").placeholder="Apna sawal likho";
+   };
+   rd.readAsDataURL(blob);
+  };
+  recorder.start();$("mic").classList.add("on");$("box").placeholder="Bol rahe ho… band karne ke liye mic phir dabao";
+ }catch(e){alert("Mic ki permission do, phir bolo.")}
+};
 draw();
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>

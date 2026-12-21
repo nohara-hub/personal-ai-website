@@ -62,6 +62,24 @@ export default {
       }
       return Response.json({ error: "tts fail" }, { status: 502, headers: h2 });
     }
+    if (path === "/api/stt") {
+      const origin3 = req.headers.get("Origin") || "";
+      const h3 = { "Access-Control-Allow-Origin": ALLOWED.includes(origin3) ? origin3 : ALLOWED[0], "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+      if (req.method === "OPTIONS") return new Response(null, { headers: h3 });
+      if (!env.GEMINI_API_KEY) return Response.json({ error: "no key" }, { status: 502, headers: h3 });
+      const { mime, data } = await req.json().catch(() => ({}));
+      if (!data) return Response.json({ error: "khali" }, { status: 400, headers: h3 });
+      for (const model of ["gemini-flash-latest", "gemini-3.5-flash-lite"]) {
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+          body: JSON.stringify({ contents: [{ parts: [{ text: "Is awaaz ko bilkul waisa hi text mein likho, kuch aur mat likho. Hindi ho to Hindi/Hinglish mein likho jaisa bola gaya." }, { inlineData: { mimeType: (mime || "audio/webm").split(";")[0], data } }] }] }),
+        });
+        const j = await r.json().catch(() => ({}));
+        const text = j.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("").trim();
+        if (r.ok && text) return Response.json({ text }, { headers: h3 });
+      }
+      return Response.json({ error: "stt fail" }, { status: 502, headers: h3 });
+    }
     if (path !== "/api/chat") return env.ASSETS.fetch(req);
     const origin = req.headers.get("Origin") || "";
     const h = { "Access-Control-Allow-Origin": ALLOWED.includes(origin) ? origin : ALLOWED[0], "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "POST, OPTIONS", Vary: "Origin" };
