@@ -51,6 +51,7 @@ textarea{flex:1;min-width:0;resize:none;outline:0;max-height:150px;padding:8px 1
 <header>
 <button id="burger" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
 <select id="pick" aria-label="AI chuno"></select>
+<button id="speakall" aria-label="Jawab sunao on/off">🔇</button>
 <button id="new" aria-label="Nayi chat"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
 </header>
 <!-- AD SLOT: sirf AdSense approval ke baad -->
@@ -58,6 +59,7 @@ textarea{flex:1;min-width:0;resize:none;outline:0;max-height:150px;padding:8px 1
 <main id="chat"></main>
 <div id="set" hidden></div>
 <footer><div class="bar">
+<button id="attach" aria-label="Photo ya file lagao">📎</button><input id="file" type="file" accept="image/*,.pdf,.txt,.md" hidden>
 <button id="mic" aria-label="Bol kar likho"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 00-3 3v5a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3"/></svg></button>
 <textarea id="box" rows="1" placeholder="Apna sawal likho" aria-label="Sawal"></textarea>
 <button id="send" aria-label="Bhejo"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
@@ -87,6 +89,7 @@ const get=(k,d="")=>{try{return localStorage.getItem(k)??d}catch{return d}};
 const put=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}};
 const json=k=>{try{const v=JSON.parse(get(k,"[]"));return Array.isArray(v)?v:[]}catch{return[]}};
 const el=(tag,cls,text="")=>{const e=document.createElement(tag);e.className=cls;e.textContent=text;return e};
+let pendingFile=null;
 let chats=json("chats"),hist=json("chat"),cur=get("curId"),stop=null;
 
 // pehle escape, phir markdown: AI ka HTML kabhi nahi chalta
@@ -95,12 +98,29 @@ const inline=s=>s.split(/(`[^`\n]+`)/).map((p,i)=>i%2?`<code>${p.slice(1,-1)}</c
  .replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/\[([^\]]+)\]\((https?:[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>')).join("");
 const md=s=>esc(s).split("```").map((p,i)=>i%2?`<pre><code>${p.replace(/^[\w+-]*\n/,"")}</code></pre>`:
  p.split(/\n{2,}/).filter(x=>x.trim()).map(b=>"<p>"+inline(b.replace(/^[*-] /gm,"• ")).replace(/^#{1,6} (.+)$/gm,"<b>$1</b>")+"</p>").join("")).join("");
+let curAudio=null;
+async function speak(text,btn){
+ const clean=text.replace(/[*#`>]/g,"").slice(0,1200);
+ if(curAudio){curAudio.pause();curAudio=null;if(btn)btn.textContent="🔊 Suno";return}
+ if(btn)btn.textContent="⏳";
+ try{
+  const r=await fetch(API.replace("/api/chat","/api/tts"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:clean})});
+  if(!r.ok)throw 0;
+  const blob=await r.blob();curAudio=new Audio(URL.createObjectURL(blob));
+  curAudio.onended=()=>{curAudio=null;if(btn)btn.textContent="🔊 Suno"};
+  await curAudio.play();if(btn)btn.textContent="⏹ Roko";return;
+ }catch(e){}
+ const u=new SpeechSynthesisUtterance(clean);u.lang=/[\u0900-\u097F]/.test(clean)?"hi-IN":"en-IN";
+ u.onend=()=>{if(btn)btn.textContent="🔊 Suno"};
+ speechSynthesis.cancel();speechSynthesis.speak(u);if(btn)btn.textContent="⏹ Roko";
+}
+function speakBtn(text){const b=el("button","copy","🔊 Suno");b.onclick=()=>speak(text,b);return b}
 function copyBtn(text){const b=el("button","copy","Copy");b.onclick=()=>navigator.clipboard.writeText(text).then(()=>b.textContent="Copy ho gaya");return b}
 function paint(box,t,a,done){
  a=a.replace(/<(think|thought)>([\s\S]*?)(<\/\1>|$)/g,(_,x,s)=>{t+=s;return""});
  const open=box.querySelector("details")?.open??!done;
  box.innerHTML=(t?`<details${open?" open":""}><summary>Soch (thinking)</summary><div>${esc(t)}</div></details>`:"")+(a?md(a):done?"":'<span class="dots"><i></i><i></i><i></i></span>');
- if(done){box.querySelectorAll("pre").forEach(p=>p.after(copyBtn(p.textContent)));box.append(copyBtn(a))}
+ if(done){box.querySelectorAll("pre").forEach(p=>p.after(copyBtn(p.textContent)));box.append(copyBtn(a),speakBtn(a))}
  return a;
 }
 const bottom=()=>$("chat").scrollTop=1e9;
@@ -152,12 +172,12 @@ function chunk(j){
 }
 async function send(){
  if(stop)return stop.abort();
- const q=$("box").value.trim();if(!q)return;
+ const q=$("box").value.trim();if(!q&&!pendingFile)return;
  view(false);if(!hist.length)$("chat").textContent="";
  $("box").value="";grow();
  const mine=el("div","user",q),box=el("div","ai");$("chat").append(mine,box);paint(box,"","");bottom();
  const ctl=stop=new AbortController();$("send").innerHTML='<svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></svg>';$("send").ariaLabel="Roko";
- const msgs=[{role:"system",content:"User ki bhasha aur lipi mein hi jawab do."},...hist.slice(-20).map(m=>({role:m.role,content:m.content})),{role:"user",content:q}];
+ const msgs=[{role:"system",content:"User ki bhasha aur lipi mein hi jawab do."},...hist.slice(-20).map(m=>({role:m.role,content:m.content})),{role:"user",content:q||"Is file/photo ko dekho aur batao.",...(pendingFile?{file:pendingFile}:{})}];
  const first=$("pick").value;
  let tries=[first,...Object.keys(P).filter(i=>i!==first)].filter(i=>P[i]&&get("key_"+i)).flatMap(i=>P[i].m.map(m=>[i,m]));
  if(first==="free"||!tries.length)tries=[["free"]];
@@ -178,13 +198,14 @@ async function send(){
    error="Connect nahi hua. Internet ya provider ki rok (CORS) check karo.";if(t||a)break;
   }
  }
- stop=null;$("send").innerHTML=sendIcon;$("send").ariaLabel="Bhejo";
+ pendingFile=null;$("attach").textContent="📎";$("file").value="";stop=null;$("send").innerHTML=sendIcon;$("send").ariaLabel="Bhejo";
  if(!box.isConnected)return; // beech mein doosri chat khol li
  const shown=a?paint(box,t,a,true):"";
  if(shown){
   box.append(el("small","",label+(t||/<th/.test(a)?"":" · is baar thinking nahi aayi")));
   if(error&&!ctl.signal.aborted)box.append(el("small","err",error));
-  hist.push({role:"user",content:q},{role:"assistant",content:shown,think:t.slice(0,3000)});hist=hist.slice(-40);save();
+  if(get("autospeak")==="1")speak(shown);
+  hist.push({role:"user",content:q+(pendingFile?" [file: "+pendingFile.name+"]":"")},{role:"assistant",content:shown,think:t.slice(0,3000)});hist=hist.slice(-40);save();
  }else{box.className="err";box.textContent=ctl.signal.aborted?"Rok diya.":error||"Jawab nahi aaya.";$("box").value=q;grow()}
 }
 const sendIcon=$("send").innerHTML;
@@ -217,6 +238,12 @@ theme(get("theme",matchMedia("(prefers-color-scheme: light)").matches?"light":"d
 $("theme").onclick=()=>{const v=document.documentElement.dataset.theme==="light"?"dark":"light";theme(v);put("theme",v)};
 let prompter;addEventListener("beforeinstallprompt",e=>{e.preventDefault();prompter=e});
 $("install").onclick=()=>prompter?prompter.prompt():alert("Browser ke ⋮ menu mein 'Install app' ya 'Add to Home screen' dabao.");
+$("attach").onclick=()=>$("file").click();
+$("file").onchange=()=>{const f=$("file").files[0];if(!f)return;
+ if(f.size>4000000){alert("File 4MB se chhoti rakho");return}
+ const rd=new FileReader();rd.onload=()=>{pendingFile={name:f.name,mime:f.type||"text/plain",data:String(rd.result).split(",")[1]};$("attach").textContent="📎✓";$("box").placeholder="File lag gayi: "+f.name};rd.readAsDataURL(f);};
+$("speakall").textContent=get("autospeak")==="1"?"🔊":"🔇";
+$("speakall").onclick=()=>{const on=get("autospeak")==="1";put("autospeak",on?"":"1");$("speakall").textContent=on?"🔇":"🔊";if(on){speechSynthesis.cancel();if(curAudio)curAudio.pause()}};
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 if(!SR)$("mic").hidden=true;else{const r=new SR();r.lang="hi-IN";
  r.onresult=e=>{$("box").value=($("box").value+" "+e.results[0][0].transcript).trim();grow()};

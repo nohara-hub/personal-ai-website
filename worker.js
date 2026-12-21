@@ -14,7 +14,7 @@ function request(id, base, key, model, messages, think) {
     method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: messages.filter(m => m.role === "system").map(m => m.content).join("\n") || "User ki bhasha mein jawab do." }] },
-      contents: messages.filter(m => m.role !== "system").map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
+      contents: messages.filter(m => m.role !== "system").map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }, ...(m.file?.data ? [{ inlineData: { mimeType: m.file.mime, data: m.file.data } }] : [])] })),
       generationConfig: { ...(think && { thinkingConfig: { includeThoughts: true } }) },
       safetySettings: ["HARM_CATEGORY_HARASSMENT","HARM_CATEGORY_HATE_SPEECH","HARM_CATEGORY_SEXUALLY_EXPLICIT","HARM_CATEGORY_DANGEROUS_CONTENT"].map(category => ({ category, threshold: "BLOCK_NONE" })),
     }),
@@ -38,7 +38,31 @@ function parts(j) { // [thinking, jawab]
 
 export default {
   async fetch(req, env, ctx) {
-    if (new URL(req.url).pathname !== "/api/chat") return env.ASSETS.fetch(req);
+    const path = new URL(req.url).pathname;
+    if (path === "/api/tts") {
+      const origin2 = req.headers.get("Origin") || "";
+      const h2 = { "Access-Control-Allow-Origin": ALLOWED.includes(origin2) ? origin2 : ALLOWED[0], "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+      if (req.method === "OPTIONS") return new Response(null, { headers: h2 });
+      if (!env.GEMINI_API_KEY) return Response.json({ error: "no key" }, { status: 502, headers: h2 });
+      const { text } = await req.json().catch(() => ({}));
+      if (!text) return Response.json({ error: "khali" }, { status: 400, headers: h2 });
+      for (const model of ["gemini-2.5-flash-preview-tts", "gemini-3.1-flash-tts-preview"]) {
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+          body: JSON.stringify({ contents: [{ parts: [{ text: "Ye text natural awaaz mein padho: " + String(text).slice(0, 1200) }] }],
+            generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } } } }),
+        });
+        const data = await r.json().catch(() => ({}));
+        const part = data.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+        if (r.ok && part) {
+          const bin = Uint8Array.from(atob(part.inlineData.data), c => c.charCodeAt(0));
+          const wav = pcmToWav(bin, 24000);
+          return new Response(wav, { headers: { ...h2, "Content-Type": "audio/wav" } });
+        }
+      }
+      return Response.json({ error: "tts fail" }, { status: 502, headers: h2 });
+    }
+    if (path !== "/api/chat") return env.ASSETS.fetch(req);
     const origin = req.headers.get("Origin") || "";
     const h = { "Access-Control-Allow-Origin": ALLOWED.includes(origin) ? origin : ALLOWED[0], "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "POST, OPTIONS", Vary: "Origin" };
     const fail = (error, status) => Response.json({ error }, { status, headers: h });
@@ -53,11 +77,12 @@ export default {
     if (list.length >= 10 || (env.LIMIT && !(await env.LIMIT.limit({ key: ip })).success)) return fail("Bahut tez bhej rahe ho, 1 minute ruko.", 429);
 
     const raw = await req.text();
-    if (raw.length > 40000) return fail("Chat bahut lambi hai, nayi chat shuru karo.", 413);
+    if (raw.length > 7000000) return fail("Chat bahut lambi hai, nayi chat shuru karo.", 413);
     let messages;
     try {
       messages = JSON.parse(raw).messages.slice(-21)
-        .filter(m => ["system", "user", "assistant"].includes(m.role) && typeof m.content === "string");
+        .filter(m => ["system", "user", "assistant"].includes(m.role) && typeof m.content === "string")
+        .map(m => m.file?.data && m.file.data.length < 6000000 ? m : { role: m.role, content: m.content });
     } catch { return fail("Galat data", 400); }
     if (!messages.length) return fail("Message khali hai", 400);
 
@@ -101,3 +126,14 @@ export default {
     return fail("Jawab nahi aaya (" + last + ")", 502);
   },
 };
+
+function pcmToWav(pcm, rate) {
+  const buf = new ArrayBuffer(44 + pcm.length), v = new DataView(buf);
+  const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, "RIFF"); v.setUint32(4, 36 + pcm.length, true); str(8, "WAVEfmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  str(36, "data"); v.setUint32(40, pcm.length, true);
+  new Uint8Array(buf, 44).set(pcm);
+  return buf;
+}
