@@ -30,7 +30,7 @@ function requestRaw(id, base, key, model, messages, think, signal, web) {
   const extra = !think ? {} : model.startsWith("qwen/") ? { reasoning_format: "parsed", reasoning_effort: "medium" } : {};
   return fetch(base + "/chat/completions", {
     method: "POST", signal, headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
-    body: JSON.stringify({ model, messages, stream: true, ...extra }),
+    body: JSON.stringify({ model, messages: messages.map(m => ({ role: m.role, content: m.content + (m.file ? " [Photo/file is model ko nahi dikhti, user ko batao]" : "") })), stream: true, ...extra }),
   });
 }
 
@@ -93,7 +93,7 @@ export default {
     const origin = req.headers.get("Origin") || "";
     const h = { "Access-Control-Allow-Origin": ALLOWED.includes(origin) ? origin : ALLOWED[0], "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "POST, OPTIONS", Vary: "Origin" };
     const fail = (error, status) => Response.json({ error }, { status, headers: h });
-    const max = { "/api/chat": 10, "/api/tts": 30, "/api/stt": 10 }[path];
+    const max = { "/api/chat": 10, "/api/tts": 30, "/api/stt": 10, "/api/mcp": 10 }[path];
     if (!max) return fail("Nahi mila", 404);
     if (req.method === "OPTIONS") return new Response(null, { headers: h });
     if (req.method !== "POST") return fail("POST only", 405);
@@ -106,6 +106,13 @@ export default {
     if (list.length >= max || (path !== "/api/tts" && env.LIMIT && !(await env.LIMIT.limit({ key: bucket })).success)) return fail("Bahut tez bhej rahe ho, 1 minute ruko.", 429);
     if (Number(req.headers.get("Content-Length") || 0) > 7500000) return fail("Bahut bada data", 413);
 
+    if (path === "/api/mcp") {
+      try {
+        const { url } = await req.json();
+        if (new URL(url).protocol !== "https:") return fail("Sirf https URL", 400);
+        return Response.json({ tools: await mcpTools(url) }, { headers: h });
+      } catch (e) { return fail(String(e.message || "MCP error").slice(0, 200), 502); }
+    }
     if (path === "/api/tts") {
       const { text, engine, voice } = await req.json().catch(() => ({}));
       const vname = GEMINI_VOICES.includes(voice) ? voice : "Sulafat";
@@ -153,9 +160,10 @@ export default {
     if (raw.length > 7000000) return fail("Chat bahut lambi hai, nayi chat shuru karo.", 413);
     let messages, web=false;
     try {
-      const body=JSON.parse(raw); web=!!body.web; messages = body.messages.slice(-21)
+      const body=JSON.parse(raw); web=!!body.web; messages = body.messages
         .filter(m => ["system", "user", "assistant"].includes(m.role) && typeof m.content === "string")
         .map(m => m.file?.data && m.file.data.length < 6000000 ? m : { role: m.role, content: m.content });
+      messages = [...messages.filter(m => m.role === "system").slice(0, 1), ...messages.filter(m => m.role !== "system").slice(-21)];
     } catch { return fail("Galat data", 400); }
     if (!messages.length) return fail("Message khali hai", 400);
 
@@ -170,18 +178,25 @@ export default {
         } catch { last = id + " network"; continue; }
         if (!r.ok) { last = id + " " + r.status; continue; }
 
+        // headers ke baad bhi 10s tak kuch na aaye to agla model
+        const rd = r.body.getReader(), dec = new TextDecoder();
+        let wait;
+        const first = await Promise.race([rd.read().catch(() => null), new Promise(ok => { wait = setTimeout(ok, 10000, null); })]);
+        clearTimeout(wait);
+        if (!first || first.done) { rd.cancel().catch(() => {}); last = id + " timeout"; continue; }
+
         const { readable, writable } = new TransformStream();
         const w = writable.getWriter(), enc = new TextEncoder();
         const out = o => w.write(enc.encode("data: " + JSON.stringify(o) + "\n\n"));
         ctx.waitUntil((async () => {
           try {
             await out({ m: id + " · " + model });
-            const rd = r.body.pipeThrough(new TextDecoderStream()).getReader();
-            let buf = "";
+            let buf = "", next = first;
             for (;;) {
-              const { value, done } = await rd.read();
+              const { value, done } = next || await rd.read();
+              next = null;
               if (done) break;
-              const lines = (buf + value).split("\n");
+              const lines = (buf + dec.decode(value, { stream: true })).split("\n");
               buf = lines.pop();
               for (const l of lines) {
                 if (!l.startsWith("data:")) continue;
@@ -209,4 +224,26 @@ function pcmToWav(pcm, rate) {
   str(36, "data"); v.setUint32(40, pcm.length, true);
   new Uint8Array(buf, 44).set(pcm);
   return buf;
+}
+
+async function mcpTools(url) {
+  let session;
+  const signal = AbortSignal.timeout(10000);
+  const rpc = async (method, params, id) => {
+    const r = await fetch(url, { method: "POST", signal, redirect: "manual",
+      headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...(session && { "Mcp-Session-Id": session }) },
+      body: JSON.stringify({ jsonrpc: "2.0", method, params, ...(id && { id }) }) });
+    if (!r.ok) throw new Error("Server ne " + r.status + " diya");
+    session = r.headers.get("Mcp-Session-Id") || session;
+    if (!id) return;
+    const text = await r.text();
+    const msg = (r.headers.get("Content-Type") || "").includes("event-stream")
+      ? text.split("\n").filter(l => l.startsWith("data:")).map(l => JSON.parse(l.slice(5))).find(j => j.id === id)
+      : JSON.parse(text);
+    if (!msg?.result) throw new Error(msg?.error?.message || "Galat MCP jawab");
+    return msg.result;
+  };
+  await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "mera-ai-dost", version: "1" } }, 1);
+  await rpc("notifications/initialized");
+  return (await rpc("tools/list", {}, 2)).tools.slice(0, 40).map(t => String(t.name).slice(0, 60));
 }

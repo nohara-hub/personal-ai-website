@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; worker-src 'self' blob:; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://cdn.jsdelivr.net blob: 'wasm-unsafe-eval'; connect-src 'self' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://personal-ai-website.godanimeindian.workers.dev https://api.z.ai https://api.siliconflow.com https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.mistral.ai https://api.cerebras.ai https://router.huggingface.co https://btokxysmxvjsibprfjyi.supabase.co">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; worker-src 'self' blob:; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://cdn.jsdelivr.net blob: 'wasm-unsafe-eval'; connect-src 'self' blob: https://raw.githubusercontent.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://personal-ai-website.godanimeindian.workers.dev https://api.z.ai https://api.siliconflow.com https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.mistral.ai https://api.cerebras.ai https://router.huggingface.co https://btokxysmxvjsibprfjyi.supabase.co">
 <script type="importmap">{"imports":{"onnxruntime-web/wasm":"https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/esm/ort.wasm.min.js"}}</script>
 <title>Mera AI Dost — AI chat in Hindi and Hinglish</title>
 <meta name="description" content="Ask in Hindi or Hinglish, by typing or speaking. Free AI chat you can install on your phone.">
@@ -71,6 +71,15 @@ textarea{flex:1;min-width:0;resize:none;outline:0;max-height:150px;padding:8px 1
 #authwho{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:15px;color:var(--d)}
 #authbar button{border:1px solid var(--l);border-radius:999px;padding:6px 14px;min-height:38px;background:var(--s);font-size:15px;flex:none}
 [hidden]{display:none!important}
+body{height:100dvh}main,#set{min-height:0}
+#menu{display:flex;flex-direction:column;gap:2px;font-size:16px;padding-top:calc(14px + env(safe-area-inset-top));padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+#menu>*{flex:none}#menu>button{border-radius:10px}#menu>button:hover,.row:hover{background:var(--bg)}
+#profile{display:flex;gap:10px;align-items:center;padding:4px 6px 12px;font-weight:600}#profile img{width:36px;height:36px;border-radius:10px}
+#menu #authbar{margin-top:auto;position:static;flex-wrap:wrap}#authwho small{font-size:11px}
+.page{position:fixed;inset:0;background:var(--bg);z-index:3;overflow-y:auto;padding:calc(12px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
+.page>*{max-width:720px;margin:0 auto 12px;display:block}.page button,.page select,.page textarea,.page input[type=text]{border:1px solid var(--l);border-radius:12px;padding:8px 14px;background:var(--s)}
+.page textarea,.page select,.page input[type=text]{width:100%}.page .plug{border-bottom:1px solid var(--l);overflow-wrap:anywhere}.page .plug>span{flex:1;min-width:0}
+@media(min-width:900px){body{padding-left:280px}#menu,#menu[hidden]{display:flex!important;width:280px;box-shadow:none;border-right:1px solid var(--l)}#burger,#shade{display:none!important}.page{left:280px}}
 </style>
 </head>
 <body>
@@ -98,7 +107,15 @@ textarea{flex:1;min-width:0;resize:none;outline:0;max-height:150px;padding:8px 1
 </div></footer>
 <div id="shade" hidden></div>
 <nav id="menu" hidden>
-<label>Voice<select id="voice">
+<div id="profile"><img src="icon-192.png" alt="">Mera AI Dost</div>
+<button id="newside">＋ Nayi chat</button>
+<button data-page="agents">Agents</button><button data-page="skills">Skills</button><button data-page="kb">Knowledge base</button><button data-page="conn">Connectors</button><hr><small>Recent chats</small><div id="list"></div>
+<div id="authbar"><span id="avatar" aria-hidden="true">?</span><span id="authwho">Login nahi hai</span><button data-page="settings">Settings</button><button id="glogin">Gmail</button><button id="login">Email code</button></div></nav>
+<section class="page" id="pg-agents" hidden><button data-close>← Wapas</button><h2>Agents</h2><p>AI kis role mein jawab de:</p><select id="agent"><option value="">Dost (normal)</option><option value="Tum coding expert ho, code saaf aur chhota do.">Coder</option><option value="Tum teacher ho, asaan shabdon mein step by step samjhao.">Teacher</option><option value="Tum writer ho, kahani aur script mein madad karo.">Writer</option><option value="Tum anime expert ho.">Anime expert</option></select></section>
+<section class="page" id="pg-skills" hidden><button data-close>← Wapas</button><h2>Skills</h2><div id="skills"></div><button id="addskill">＋ Skill likho</button><label>Skill file upload (.md, .txt) <input type="file" id="skillfile" accept=".md,.txt"></label><button id="skillrepo">GitHub repo link se lagao</button></section>
+<section class="page" id="pg-kb" hidden><button data-close>← Wapas</button><h2>Knowledge base</h2><p>Apni jankari yahan likho, AI ise dhyan mein rakhega. Sirf isi device par save hoti hai.</p><textarea id="kb" rows="8" maxlength="12000" aria-label="Knowledge base"></textarea><label>Text file jodo <input type="file" id="kbfile" accept=".md,.txt"></label></section>
+<section class="page" id="pg-conn" hidden><button data-close>← Wapas</button><h2>Connectors</h2><h3>Custom connector (MCP)</h3><div id="customconns"></div><button id="addconn">＋ Custom connector</button><small>Jaise Polyfork: https://polyfork.dev/mcp. Abhi connection test aur tools ki list hoti hai, AI tool chala nahi sakta.</small><h3>Built-in tools</h3><div id="tools"></div><h3>Websites (sirf kholne ke link)</h3><div id="conns"></div></section>
+<section class="page" id="pg-settings" hidden><button data-close>← Wapas</button><h2>Settings</h2><label>Voice<select id="voice">
 <option value="g:Sulafat">Sulafat (warm, female)</option>
 <option value="g:Achird">Achird (friendly, male)</option>
 <option value="g:Aoede">Aoede (light, female)</option>
@@ -107,19 +124,7 @@ textarea{flex:1;min-width:0;resize:none;outline:0;max-height:150px;padding:8px 1
 <option value="edge-madhur">Madhur (Hindi, male)</option>
 <option value="piper">Priyamvada (offline, 64MB)</option>
 <option value="mobile">Phone's own voice</option>
-</select></label>
-<hr>
-<button id="keys">Add API key</button><button id="theme">Light / Dark</button><button id="install">Install app</button>
-<a href="guide.html">Help</a><a href="privacy.html">Privacy and contact</a><hr><small>Past chats</small><div id="list"></div>
-<hr><small>Agents</small>
-<select id="agent"><option value="">Dost (normal)</option><option value="Tum coding expert ho, code saaf aur chhota do.">Coder</option><option value="Tum teacher ho, asaan shabdon mein step by step samjhao.">Teacher</option><option value="Tum writer ho, kahani aur script mein madad karo.">Writer</option><option value="Tum anime expert ho.">Anime expert</option></select>
-<small>Skills / Plugins</small>
-<label class="plug"><input type="checkbox" id="plugmem"> Memory — yaad rakhega</label>
-<label class="plug"><input type="checkbox" id="plugweb"> Web search — internet se jawab</label>
-<textarea id="custom" rows="2" placeholder="Custom instruction: AI kaise jawab de"></textarea>
-<div id="memlist"></div>
-<button id="openconn" style="width:100%;text-align:left">🔌 Connectors</button>
-<div id="authbar"><span id="avatar" aria-hidden="true">?</span><span id="authwho">Login nahi hai</span><button id="glogin" aria-label="Gmail se login">✉ Gmail</button><button id="login">Email code</button></div></nav>
+</select></label><label class="plug"><input type="checkbox" id="plugmem"> Memory</label><div id="memlist"></div><label class="plug"><input type="checkbox" id="plugweb"> Web search (Gemini se)</label><textarea id="custom" rows="3" placeholder="Custom instruction: AI kaise jawab de" aria-label="Custom instruction"></textarea><button id="keys">Add API key</button><button id="theme">Light / Dark</button><button id="install">Install app</button><a href="guide.html">Help</a><a href="privacy.html">Privacy and contact</a></section>
 <script>
 const API="https://personal-ai-website.godanimeindian.workers.dev/api/chat";
 const G="reasoning_effort", R={reasoning_format:"parsed",[G]:"medium"};
@@ -134,7 +139,7 @@ const P = {
  siliconflow:{n:"SiliconFlow",u:"https://api.siliconflow.com/v1/chat/completions",k:"https://cloud.siliconflow.com/account/ak",m:["Qwen/Qwen3-8B"],x:{enable_thinking:true}},
  hf:{n:"HuggingFace (limited free)",u:"https://router.huggingface.co/v1/chat/completions",k:"https://huggingface.co/settings/tokens",m:["openai/gpt-oss-120b"]}
 };
-const SYSTEM="You are 'Mera AI Dost'. Always reply in the user's language and script. Talk like a friend, in simple everyday language, and keep answers short. Tumhare plugins: '+(JSON.parse(get('conns')||'[]').map(c=>c[0]).join(', ')||'koi custom nahi')+' custom connectors.  Memory (yaad rakho bolne se yaad), Web search (menu se on), Custom instruction, voice sunna, photo/file, login se chat save. User pooche to ye batao. Do not say things like 'As an AI', skip filler intros, and do not overuse emojis.";
+const SYSTEM="You are 'Mera AI Dost'. Always reply in the user's language and script. Talk like a friend, in simple everyday language, and keep answers short. Do not say things like 'As an AI', skip filler intros, and do not overuse emojis.";
 const $=id=>document.getElementById(id);
 const get=(k,d="")=>{try{return localStorage.getItem(k)??d}catch{return d}};
 const put=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}};
@@ -143,9 +148,11 @@ const json=k=>{try{const v=JSON.parse(get(k,"[]"));return Array.isArray(v)?v:[]}
 const SB="https://btokxysmxvjsibprfjyi.supabase.co", SBA="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ0b2t4eXNteHZqc2licHJmanl5aSIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNzY3ODQzODA1NCwiZXhwIjoyMTEzNDE0MDU0fQ.k1sgfZ_mE6CGidGQ9WA6yaVmdnNZiafGxFO5ioiXwSo";
 let sbUser=null; try{sbUser=JSON.parse(get("sbUser","null"))}catch{}
 const sbH=()=>({apikey:SBA,Authorization:"Bearer "+(sbUser?.access_token||SBA),"Content-Type":"application/json"});
-async function sbSave(){ if(!sbUser||!hist.length)return; try{await fetch(SB+"/rest/v1/chats",{method:"POST",headers:{...sbH(),Prefer:"resolution=merge-duplicates"},body:JSON.stringify({id:cur.length===36?cur:undefined,title:hist[0].content.slice(0,40),messages:hist,updated_at:new Date().toISOString()})})}catch{} }
-async function sbLoad(){ if(!sbUser)return; try{const r=await fetch(SB+"/rest/v1/chats?select=id,title,messages,updated_at&order=updated_at.desc&limit=30",{headers:sbH()}); if(!r.ok)return; const rows=await r.json(); if(rows.length){chats=rows.map(x=>({id:x.id,title:x.title,hist:x.messages})); put("chats",JSON.stringify(chats)); if(typeof menu==="function")menu(true); notice("Cloud chats loaded")} }catch{} }
-function authUI(){const b=$("login"),g=$("glogin"),w=$("authwho"),a=$("avatar"); if(!b)return; const em=sbUser?.user?.email||""; b.textContent=sbUser?"Logout":"Email code"; if(g)g.hidden=!!sbUser; if(w)w.textContent=em||"Login karo, chat save hoga"; if(a)a.textContent=em?em[0].toUpperCase():"?";}
+async function sbFresh(){const t=sbUser?.access_token;if(!t||!sbUser.refresh_token)return;try{if(JSON.parse(atob(t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).exp*1000>Date.now()+60000)return;
+const r=await fetch(SB+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{apikey:SBA,"Content-Type":"application/json"},body:JSON.stringify({refresh_token:sbUser.refresh_token})});if(r.ok){sbUser=await r.json();put("sbUser",JSON.stringify(sbUser))}}catch{}}
+async function sbSave(){ if(!sbUser||!hist.length)return; await sbFresh(); try{await fetch(SB+"/rest/v1/chats",{method:"POST",headers:{...sbH(),Prefer:"resolution=merge-duplicates"},body:JSON.stringify({id:cur.length===36?cur:undefined,title:hist[0].content.slice(0,40),messages:hist,updated_at:new Date().toISOString()})})}catch{} }
+async function sbLoad(){ if(!sbUser)return; await sbFresh(); try{const r=await fetch(SB+"/rest/v1/chats?select=id,title,messages,updated_at&order=updated_at.desc&limit=30",{headers:sbH()}); if(!r.ok)return; const rows=await r.json(); if(rows.length){const cloud=rows.map(x=>({id:x.id,title:x.title,hist:x.messages}));chats=[...cloud,...chats.filter(c=>!cloud.some(x=>x.id===c.id))].slice(0,30); put("chats",JSON.stringify(chats)); menu(!$("menu").hidden); notice("Cloud chats loaded")} }catch{} }
+function authUI(){const b=$("login"),g=$("glogin"),w=$("authwho"),a=$("avatar"); if(!b)return; const em=sbUser?.user?.email||""; b.textContent=sbUser?"Logout":"Email code"; if(g)g.hidden=!!sbUser; if(w){w.textContent=em||"Login karo, chat save hoga";if(sbUser?.user?.id)w.append(el("small","","ID: "+sbUser.user.id.slice(0,8)))} if(a)a.textContent=em?em[0].toUpperCase():"?";}
 const el=(tag,cls,text="")=>{const e=document.createElement(tag);e.className=cls;e.textContent=text;return e};
 const bar=document.querySelector(".bar");
 let pendingFile=null;
@@ -288,7 +295,7 @@ function draw(){
 }
 function save(){
  if(!hist.length)return;
- cur=cur||String(Date.now());
+ if(cur.length!==36){chats=chats.filter(c=>c.id!==cur);cur=crypto.randomUUID()}
  chats=[{id:cur,title:hist[0].content.slice(0,40),hist},...chats.filter(c=>c.id!==cur)].slice(0,30);
  put("chats",JSON.stringify(chats));put("chat",JSON.stringify(hist));put("curId",cur);sbSave();
 }
@@ -306,8 +313,9 @@ async function stream(r,on){
 // अपनी key से सीधे provider
 async function direct(id,model,msgs,signal){
  const p=P[id],key=get("key_"+id),g=id==="gemini";
- const call=think=>g?fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`,{method:"POST",signal,headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({systemInstruction:{parts:[{text:msgs[0].content}]},contents:msgs.slice(1).map(m=>({role:m.role==="user"?"user":"model",parts:[{text:m.content}]})),...(think&&{generationConfig:{thinkingConfig:{includeThoughts:true,thinkingLevel:"medium"}}})})})
-  :fetch(p.u,{method:"POST",signal,headers:{"Content-Type":"application/json",Authorization:"Bearer "+key},body:JSON.stringify({model,messages:msgs,stream:true,...(think&&(typeof p.x==="function"?p.x(model):p.x))})});
+ const tf=async(u,o)=>{const c=new AbortController(),stopIt=()=>c.abort();signal.addEventListener("abort",stopIt);const t=setTimeout(stopIt,10000);try{return await fetch(u,{...o,signal:c.signal})}finally{clearTimeout(t)}};
+ const call=think=>g?tf(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`,{method:"POST",signal,headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({systemInstruction:{parts:[{text:msgs[0].content}]},contents:msgs.slice(1).map(m=>({role:m.role==="user"?"user":"model",parts:[{text:m.content},...(m.file?[{inlineData:{mimeType:m.file.mime,data:m.file.data}}]:[])]})),...($("plugweb").checked&&{tools:[{google_search:{}}]}),...(think&&{generationConfig:{thinkingConfig:{includeThoughts:true,thinkingLevel:"medium"}}})})})
+  :tf(p.u,{method:"POST",signal,headers:{"Content-Type":"application/json",Authorization:"Bearer "+key},body:JSON.stringify({model,messages:msgs.map(m=>({role:m.role,content:m.content+(m.file?" [Photo/file is model ko nahi dikhti]":"")})),stream:true,...(think&&(typeof p.x==="function"?p.x(model):p.x))})});
  let r=await call(true);if(r.status===400||r.status===422)r=await call(false);
  return r;
 }
@@ -327,8 +335,8 @@ async function send(){
  $("box").value="";grow();
  const mine=el("div","user",q),box=el("div","ai");$("chat").append(mine,box);paint(box,"","");bottom();
  const ctl=stop=new AbortController();bar.classList.add("busy");$("send").innerHTML='<svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></svg>';$("send").ariaLabel="Stop";
- if($("plugmem").checked&&/yaad rakho|remember/i.test(q)){mem.push(q.replace(/yaad rakho|remember/i,"").trim()||q);mem=mem.slice(-30);put("mem",JSON.stringify(mem));memUI()}
- const sys=SYSTEM+" Aaj ki date/time: "+new Date().toLocaleString("en-IN")+"."+($("agent").value?" "+$("agent").value:"")+(JSON.parse(get("skills")||"[]").filter(x=>x[2]).map(x=>" Skill "+x[0]+": "+x[1]).join(""))+($("custom").value.trim()?" User ki custom instruction: "+$("custom").value.trim():"")+($("plugmem").checked&&mem.length?" User ke baare mein yaad rakhi baatein: "+mem.join("; "):"");
+ if($("plugmem").checked&&/yaad rakho|^remember\b/i.test(q)){mem.push(q.replace(/yaad rakho|remember/i,"").trim()||q);mem=mem.slice(-30);put("mem",JSON.stringify(mem));memUI()}
+ const sys=SYSTEM+plugins()+($("kb").value.trim()?" Knowledge base: "+$("kb").value.trim():"")+" Aaj ki date/time: "+new Date().toLocaleString("en-IN")+"."+($("agent").value?" "+$("agent").value:"")+(json("skills").filter(x=>x[2]).map(x=>" Skill "+x[0]+": "+x[1]).join(""))+($("custom").value.trim()?" User ki custom instruction: "+$("custom").value.trim():"")+($("plugmem").checked&&mem.length?" User ke baare mein yaad rakhi baatein: "+mem.join("; "):"");
  const msgs=[{role:"system",content:sys},...hist.slice(-20).map(m=>({role:m.role,content:m.content})),{role:"user",content:q||"Look at this file/photo and tell me about it.",...(pendingFile?{file:pendingFile}:{})}];
  const first=$("pick").value;
  let tries=[first,...Object.keys(P).filter(i=>i!==first)].filter(i=>P[i]&&get("key_"+i)).flatMap(i=>P[i].m.map(m=>[i,m]));
@@ -366,33 +374,41 @@ $("plugmem").checked=get("plugmem")!=="0";$("plugweb").checked=get("plugweb")===
 $("plugmem").onchange=e=>put("plugmem",e.target.checked?"1":"0");$("plugweb").onchange=e=>put("plugweb",e.target.checked?"1":"0");$("custom").oninput=e=>put("custom",e.target.value);memUI();
 $("agent").value=get("agent")||"";$("agent").onchange=e=>put("agent",e.target.value);
 $("conns").innerHTML=[["GitHub","https://github.com/login"],["Gmail","https://mail.google.com"],["Google Drive","https://drive.google.com"],["Google Calendar","https://calendar.google.com"],["Dropbox","https://www.dropbox.com/login"],["Notion","https://www.notion.so/login"]].map(([n,u])=>`<div class="plug"><span style="flex:1">${n}</span><a href="${u}" target="_blank" rel="noopener"><button>Connect</button></a></div>`).join("");
-$("openconn").onclick=()=>{$("connpanel").style.display="block"};
-$("closeconn").onclick=()=>{$("connpanel").style.display="none"};
 $("tools").innerHTML=[["Memory","yaad rakho bolne par yaad rakhta hai"],["Web search","menu se on karo, taaza jankari"],["Voice","suno aur bolo"],["Photo / File","photo bhejkar poochho"]].map(([n,d])=>`<div class="plug"><span style="flex:1"><b>${n}</b><br><small>${d}</small></span></div>`).join("");
-function showCustom(){const c=JSON.parse(get("conns")||"[]");$("customconns").innerHTML=c.map(([n,u],i)=>`<div class="plug"><span style="flex:1"><b>${n}</b><br><small>${u}</small></span><button data-del="${i}">Hatao</button></div>`).join("");
-document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{const c=JSON.parse(get("conns")||"[]");c.splice(+b.dataset.del,1);put("conns",JSON.stringify(c));showCustom()})}
+function plugins(){const c=json("conns").map(c=>c[0]+(c[2]?.length?" (tools: "+c[2].join(", ")+")":"")),s=json("skills").filter(x=>x[2]).map(x=>x[0]);
+return " Tumhare plugins: Memory, Web search, Custom instruction, Knowledge base, voice, photo/file, login se chat save. Lage hue skills: "+(s.join(", ")||"koi nahi")+". Custom connectors: "+(c.join("; ")||"koi nahi")+". Connector ke tools tum abhi chala nahi sakte; chalane ka daava mat karo. User pooche to ye sab batao."}
+function showCustom(){$("customconns").innerHTML=json("conns").map(([n,u,t],i)=>`<div class="plug"><span><b>${esc(n)}</b><br><small>${esc(u)}</small><small>${t?t.length+" tools: "+esc(t.join(", ")):"Test nahi hua"}</small></span><button data-test="${i}">Test</button><button data-del="${i}">Hatao</button></div>`).join("")||"<small>Koi connector nahi</small>";
+document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{const c=json("conns");c.splice(+b.dataset.del,1);put("conns",JSON.stringify(c));showCustom()});
+document.querySelectorAll("[data-test]").forEach(b=>b.onclick=()=>testConn(+b.dataset.test))}
+async function testConn(i){const c=json("conns"),x=c[i];notice("Connector test ho raha hai…");
+try{const r=await fetch(API.replace("/api/chat","/api/mcp"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:x[1]})}),d=await r.json();if(!r.ok)throw Error(d.error);x[2]=d.tools;put("conns",JSON.stringify(c));showCustom();notice("Jud gaya: "+d.tools.length+" tools")}catch(e){notice("Connect nahi hua: "+e.message,7000)}}
 showCustom();
-$("addconn").onclick=()=>{const n=prompt("Connector ka naam");if(!n)return;const u=prompt("MCP URL dalo");if(!u)return;const c=JSON.parse(get("conns")||"[]");c.push([n,u]);put("conns",JSON.stringify(c));showCustom();alert("Jud gaya. AI ko iska naam pata chalega.")};
-function showSkills(){const c=JSON.parse(get("skills")||"[]");$("skills").innerHTML=c.map(([n,t,on],i)=>`<div class="plug"><label style="flex:1"><input type="checkbox" data-skill="${i}" ${on?"checked":""}> <b>${n}</b></label><button data-sdel="${i}">Hatao</button></div>`).join("")||"<small>Koi skill nahi</small>";
-document.querySelectorAll("[data-skill]").forEach(b=>b.onchange=()=>{const c=JSON.parse(get("skills")||"[]");c[+b.dataset.skill][2]=b.checked?1:0;put("skills",JSON.stringify(c))});
-document.querySelectorAll("[data-sdel]").forEach(b=>b.onclick=()=>{const c=JSON.parse(get("skills")||"[]");c.splice(+b.dataset.sdel,1);put("skills",JSON.stringify(c));showSkills()})}
+$("addconn").onclick=()=>{const n=prompt("Connector ka naam");if(!n)return;const u=prompt("MCP URL dalo (https://)");if(!u)return;if(!u.startsWith("https://"))return notice("URL https:// se shuru hona chahiye");const c=json("conns");c.push([n.slice(0,60),u.trim()]);put("conns",JSON.stringify(c));showCustom();testConn(c.length-1)};
+function showSkills(){const c=json("skills");$("skills").innerHTML=c.map(([n,t,on],i)=>`<div class="plug"><label style="flex:1"><input type="checkbox" data-skill="${i}" ${on?"checked":""}> <b>${esc(n)}</b></label><button data-sdel="${i}">Hatao</button></div>`).join("")||"<small>Koi skill nahi</small>";
+document.querySelectorAll("[data-skill]").forEach(b=>b.onchange=()=>{const c=json("skills");c[+b.dataset.skill][2]=b.checked?1:0;put("skills",JSON.stringify(c))});
+document.querySelectorAll("[data-sdel]").forEach(b=>b.onclick=()=>{const c=json("skills");c.splice(+b.dataset.sdel,1);put("skills",JSON.stringify(c));showSkills()})}
 showSkills();
-$("addskill").onclick=()=>{const n=prompt("Skill ka naam");if(!n)return;const t=prompt("Skill mein AI ko kya karna hai, likho");if(!t)return;const c=JSON.parse(get("skills")||"[]");c.push([n,t,1]);put("skills",JSON.stringify(c));showSkills();alert("Skill jud gayi")};
-$("skillfile").onchange=async e=>{const f=e.target.files[0];if(!f)return;const t=await f.text();const c=JSON.parse(get("skills")||"[]");c.push([f.name,t.slice(0,8000),1]);put("skills",JSON.stringify(c));showSkills();alert("Skill upload ho gayi")};
+$("addskill").onclick=()=>{const n=prompt("Skill ka naam");if(!n)return;const t=prompt("Skill mein AI ko kya karna hai, likho");if(!t)return;const c=json("skills");c.push([n,t,1]);put("skills",JSON.stringify(c));showSkills();alert("Skill jud gayi")};
+$("skillfile").onchange=async e=>{const f=e.target.files[0];if(!f)return;const t=await f.text();const c=json("skills");c.push([f.name,t.slice(0,8000),1]);put("skills",JSON.stringify(c));showSkills();alert("Skill upload ho gayi")};
 $("skillrepo").onclick=async()=>{let u=prompt("GitHub repo ka link dalo");if(!u)return;const m=u.match(/github\.com\/([^/]+)\/([^/#]+)/);if(!m){alert("GitHub repo link dalo");return}
-for(const f of ["SKILL.md","README.md"]){try{const r=await fetch(`https://raw.githubusercontent.com/${m[1]}/${m[2].replace(/\.git$/,"")}/main/${f}`);if(r.ok){const t=await r.text();const c=JSON.parse(get("skills")||"[]");c.push([m[2],t.slice(0,8000),1]);put("skills",JSON.stringify(c));showSkills();alert("Repo skill jud gayi");return}}catch(e){}}
+for(const f of ["SKILL.md","README.md"]){try{const r=await fetch(`https://raw.githubusercontent.com/${m[1]}/${m[2].replace(/\.git$/,"")}/HEAD/${f}`);if(r.ok){const t=await r.text();const c=json("skills");c.push([m[2],t.slice(0,8000),1]);put("skills",JSON.stringify(c));showSkills();alert("Repo skill jud gayi");return}}catch(e){}}
 alert("Repo mein SKILL ya README nahi mila")};
-let installEvt=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e;const b=document.createElement("button");b.textContent="📱 App install karo";b.style.cssText="position:fixed;right:12px;bottom:90px;z-index:40";b.onclick=async()=>{installEvt.prompt()};document.body.appendChild(b)});
 const sendIcon=$("send").innerHTML;
 const grow=()=>{const b=$("box");b.style.height="auto";b.style.height=Math.min(b.scrollHeight,150)+"px";bar.classList.toggle("has",!!b.value.trim()||!!pendingFile)};
-function menu(o){$("menu").hidden=$("shade").hidden=!o;if(!o)return;
+function menu(o){$("menu").hidden=$("shade").hidden=!o;
  $("list").textContent="";
  for(const c of chats){const row=el("div","row"),b=el("button","",c.title),x=el("button","","✕");x.ariaLabel="Delete chat";
   b.onclick=()=>openChat(c);
   x.onclick=()=>{if(!confirm("Delete this chat?"))return;chats=chats.filter(y=>y!==c);put("chats",JSON.stringify(chats));if(c.id===cur)openChat();else menu(true)};
   row.append(b,x);$("list").append(row)}
 }
-function view(keys){$("set").hidden=!keys;$("chat").hidden=keys}
+const closePages=()=>document.querySelectorAll(".page").forEach(p=>p.hidden=true);
+document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{closePages();menu(false);$("pg-"+b.dataset.page).hidden=false});
+document.querySelectorAll("[data-close]").forEach(b=>b.onclick=closePages);
+$("newside").onclick=()=>openChat();
+$("kb").value=get("kb");$("kb").oninput=()=>put("kb",$("kb").value);
+$("kbfile").onchange=async e=>{const f=e.target.files[0];if(!f)return;$("kb").value=($("kb").value+"\n"+await f.text()).trim().slice(0,12000);put("kb",$("kb").value);e.target.value=""};
+function view(keys){closePages();$("set").hidden=!keys;$("chat").hidden=keys}
 
 $("pick").add(new Option("Free (no key)","free"));
 const back=el("button","","← Back to chat");back.onclick=()=>view(false);$("set").append(back);
@@ -409,6 +425,7 @@ $("pick").onchange=()=>put("pick",$("pick").value);
 $("send").onclick=send;$("box").oninput=grow;
 $("new").onclick=()=>openChat();$("burger").onclick=()=>menu(true);$("shade").onclick=()=>menu(false);
 $("keys").onclick=()=>{menu(false);view(true)};
+
 $("voice").value=get("voice","g:Sulafat");if(!$("voice").value)$("voice").value="g:Sulafat";
 $("voice").onchange=()=>put("voice",$("voice").value);
 const theme=v=>{document.documentElement.dataset.theme=v;document.querySelector('[name=theme-color]').content=v==="light"?"#fbfaf7":"#101413"};
@@ -518,12 +535,14 @@ $("mic").onclick=()=>{stopSpeak();startRec()};
 $("recdel").onclick=()=>{if(mic)endRec("cancel");else{sttCtl?.abort();sttCtl=null;recUI("off")}};
 $("recstop").onclick=()=>endRec("text");
 $("recsend").onclick=()=>endRec("send");
-draw();grow();
+draw();grow();menu(false);
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 
 authUI(); if(sbUser)sbLoad();
 $("glogin").onclick=()=>{location.href=SB+"/auth/v1/authorize?provider=google&redirect_to="+encodeURIComponent(location.origin+location.pathname)};
-if(location.hash.includes("access_token")){const q=new URLSearchParams(location.hash.slice(1));sbUser={access_token:q.get("access_token"),user:{email:"Google"}};put("sbUser",JSON.stringify(sbUser));history.replaceState(null,"",location.pathname);authUI();sbLoad()}
+if(location.hash.includes("access_token")){const q=new URLSearchParams(location.hash.slice(1));sbUser={access_token:q.get("access_token"),refresh_token:q.get("refresh_token"),user:{email:"Google"}};history.replaceState(null,"",location.pathname);
+fetch(SB+"/auth/v1/user",{headers:sbH()}).then(r=>r.ok?r.json():null).catch(()=>null).then(u=>{if(u)sbUser.user=u;put("sbUser",JSON.stringify(sbUser));authUI();sbLoad()})}
+else if(location.hash.includes("error_description")){notice("Login fail: "+new URLSearchParams(location.hash.slice(1)).get("error_description"),8000);history.replaceState(null,"",location.pathname)}
 
 $("login").onclick=async()=>{
  if(sbUser){sbUser=null;put("sbUser","");authUI();notice("Logged out");return}
@@ -537,15 +556,5 @@ $("login").onclick=async()=>{
  sbUser=d;put("sbUser",JSON.stringify(d));authUI();notice("Login ho gaya");sbLoad();
 };
 </script>
-<div id="connpanel" style="display:none;position:fixed;inset:0;background:var(--bg,#111);z-index:50;overflow:auto;padding:16px">
-<button id="closeconn">← Wapas</button><h3>Connectors / Plugins</h3>
-<small>Tools</small><div id="tools"></div>
-<small>Connect karo</small><div id="conns"></div>
-<small>Skills</small><div id="skills"></div>
-<label style="display:block">Skill file upload <input type="file" id="skillfile" accept=".md,.txt"></label>
-<button id="skillrepo" style="width:100%">Repo link se skill lagao</button>
-<button id="addskill" style="width:100%">＋ Skill lagao</button>
-<button id="addconn" style="width:100%">＋ Custom connector</button><div id="customconns"></div>
-<small>Custom connector mein naam aur MCP URL dalo, jaise Polyfork: https://polyfork.dev/mcp</small></div>
 </body>
 </html>
