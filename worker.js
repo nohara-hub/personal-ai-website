@@ -51,11 +51,17 @@ export default {
           const r = await fetch(p.url, {
             method: "POST",
             headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
-            body: JSON.stringify({ model, messages }),
+            body: JSON.stringify({ model, messages, ...(p.name==="gemini"?{extra_body:{google:{thinking_config:{include_thoughts:true}}}}:{}), ...(p.name==="groq"?{reasoning_format:"parsed"}:{}) }),
           });
           const data = await r.json().catch(() => ({}));
-          const text = data?.choices?.[0]?.message?.content;
-          if (r.ok && text) return new Response(JSON.stringify({ reply: text, provider: p.name, model }), { headers: cors(origin) });
+          const msg = data?.choices?.[0]?.message || {};
+          let think = msg.reasoning || msg.reasoning_content || "", text = "";
+          if (Array.isArray(msg.content)) for (const part of msg.content){
+            if (part.type==="thinking") think += [].concat(part.thinking).map(t=>t.text ?? t).join("");
+            else text += part.text || "";
+          } else text = msg.content || "";
+          text = text.replace(/<(think|thought)>([\s\S]*?)<\/\1>/g,(_,a,t)=>{ think += t; return "" }).trim();
+          if (r.ok && text) return new Response(JSON.stringify({ reply: text, think: String(think).trim(), provider: p.name, model }), { headers: cors(origin) });
           lastErr = p.name + " " + r.status;
         } catch (e) { lastErr = p.name + " network"; }
       }

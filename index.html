@@ -142,7 +142,7 @@ async function send(){
       const r=await fetch("https://personal-ai-website.godanimeindian.workers.dev/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:msgs})});
       const d=await r.json().catch(()=>({}));
       wait.remove();
-      if(r.ok&&d.reply){ add(d.reply,"ai"); note("— "+(d.provider||"AI")+" · "+(d.model||"")); hist.push({role:"user",content:q},{role:"assistant",content:d.reply}); hist=hist.slice(-40); saveChat(); }
+      if(r.ok&&d.reply){ if(d.think){ const det=document.createElement("details"); det.open=true; det.innerHTML="<summary>🧠 Soch (thinking)</summary><div></div>"; det.lastChild.textContent=d.think; add("","ai").append(det); $("chat").lastChild.append(d.reply); } else add(d.reply,"ai"); note("— "+(d.provider||"AI")+" · "+(d.model||"")); hist.push({role:"user",content:q},{role:"assistant",content:d.reply}); hist=hist.slice(-40); saveChat(); }
       else note(d.error||"Jawab nahi aaya, thodi der baad try karo.");
     }catch(e){ wait.remove(); note("Net ki dikkat hai, phir try karo."); }
     return;
