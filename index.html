@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; worker-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self' https://personal-ai-website.godanimeindian.workers.dev https://api.z.ai https://api.siliconflow.com https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.mistral.ai https://api.cerebras.ai https://router.huggingface.co">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; worker-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://personal-ai-website.godanimeindian.workers.dev https://api.z.ai https://api.siliconflow.com https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.mistral.ai https://api.cerebras.ai https://router.huggingface.co">
 <title>Mera AI Dost — Hindi aur Hinglish AI chat</title>
 <meta name="description" content="Hindi ya Hinglish mein sawal poocho. Free AI chat, phone mein install kar sakte ho.">
 <meta property="og:title" content="Mera AI Dost"><meta property="og:description" content="Hindi aur Hinglish mein free AI chat">
@@ -66,7 +66,14 @@ textarea{flex:1;min-width:0;resize:none;outline:0;max-height:150px;padding:8px 1
 </div></footer>
 <div id="shade" hidden></div>
 <nav id="menu" hidden>
-<button id="keys">API key lagao</button><button id="theme">Light / Dark</button><button id="install">App install karo</button>
+<button id="keys">API key lagao</button>
+<label style="display:block;padding:8px">Awaaz chuno<br><select id="voice" style="width:100%;padding:8px">
+<option value="gemini">Gemini awaaz</option>
+<option value="edge-swara">Swara (ladki, Hindi)</option>
+<option value="edge-madhur">Madhur (ladka, Hindi)</option>
+<option value="kokoro">Kokoro (open source, phone par)</option>
+<option value="mobile">Mobile ki awaaz</option>
+</select></label><button id="theme">Light / Dark</button><button id="install">App install karo</button>
 <a href="guide.html">Madad</a><a href="privacy.html">Privacy aur Contact</a><hr><small>Purani chats</small><div id="list"></div>
 </nav>
 <script>
@@ -98,17 +105,25 @@ const inline=s=>s.split(/(`[^`\n]+`)/).map((p,i)=>i%2?`<code>${p.slice(1,-1)}</c
  .replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/\[([^\]]+)\]\((https?:[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>')).join("");
 const md=s=>esc(s).split("```").map((p,i)=>i%2?`<pre><code>${p.replace(/^[\w+-]*\n/,"")}</code></pre>`:
  p.split(/\n{2,}/).filter(x=>x.trim()).map(b=>"<p>"+inline(b.replace(/^[*-] /gm,"• ")).replace(/^#{1,6} (.+)$/gm,"<b>$1</b>")+"</p>").join("")).join("");
-let curAudio=null;
+let curAudio=null,kokoro=null;
+async function playBlob(blob,btn){curAudio=new Audio(URL.createObjectURL(blob));curAudio.onended=()=>{curAudio=null;if(btn)btn.textContent="🔊 Suno"};await curAudio.play();if(btn)btn.textContent="⏹ Roko"}
 async function speak(text,btn){
  const clean=text.replace(/[*#`>]/g,"").slice(0,1200);
  if(curAudio){curAudio.pause();curAudio=null;if(btn)btn.textContent="🔊 Suno";return}
+ if(speechSynthesis.speaking){speechSynthesis.cancel();if(btn)btn.textContent="🔊 Suno";return}
  if(btn)btn.textContent="⏳";
+ const eng=get("voice","gemini");
  try{
-  const r=await fetch(API.replace("/api/chat","/api/tts"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:clean})});
-  if(!r.ok)throw 0;
-  const blob=await r.blob();curAudio=new Audio(URL.createObjectURL(blob));
-  curAudio.onended=()=>{curAudio=null;if(btn)btn.textContent="🔊 Suno"};
-  await curAudio.play();if(btn)btn.textContent="⏹ Roko";return;
+  if(eng==="kokoro"){
+   if(!kokoro){if(btn)btn.textContent="⏳ Kokoro load ho raha hai…";const m=await import("https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm");kokoro=await m.KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX",{dtype:"q8",device:"wasm"});}
+   const audio=await kokoro.generate(clean,{voice:/[\u0900-\u097F]/.test(clean)?"hf_alpha":"af_heart"});
+   await playBlob(audio.toBlob(),btn);return;
+  }
+  if(eng!=="mobile"){
+   const r=await fetch(API.replace("/api/chat","/api/tts"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:clean,engine:eng})});
+   if(!r.ok)throw 0;
+   await playBlob(await r.blob(),btn);return;
+  }
  }catch(e){}
  const u=new SpeechSynthesisUtterance(clean);u.lang=/[\u0900-\u097F]/.test(clean)?"hi-IN":"en-IN";
  u.onend=()=>{if(btn)btn.textContent="🔊 Suno"};
@@ -232,7 +247,7 @@ $("pick").value=get("pick","free");if(!$("pick").value)$("pick").value="free";
 $("pick").onchange=()=>put("pick",$("pick").value);
 $("send").onclick=send;$("box").oninput=grow;
 $("new").onclick=()=>openChat();$("burger").onclick=()=>menu(true);$("shade").onclick=()=>menu(false);
-$("keys").onclick=()=>{menu(false);view(true)};
+$("keys").onclick=()=>{menu(false);view(true)};$("voice").value=get("voice","gemini");$("voice").onchange=()=>put("voice",$("voice").value);
 const theme=v=>{document.documentElement.dataset.theme=v;document.querySelector('[name=theme-color]').content=v==="light"?"#fbfaf7":"#101413"};
 theme(get("theme",matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"));
 $("theme").onclick=()=>{const v=document.documentElement.dataset.theme==="light"?"dark":"light";theme(v);put("theme",v)};

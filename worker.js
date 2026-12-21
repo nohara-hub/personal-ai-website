@@ -36,6 +36,39 @@ function parts(j) { // [thinking, jawab]
   return [t, a];
 }
 
+
+async function edgeTTS(text, voice) {
+  const token = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
+  const ticks = Math.floor((Date.now() / 1000 + 11644473600) / 300) * 300 * 10000000;
+  const hashBuf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(ticks) + token));
+  const gec = [...new Uint8Array(hashBuf)].map(b => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+  const id = crypto.randomUUID().replace(/-/g, "");
+  const url = `https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=${token}&ConnectionId=${id}&Sec-MS-GEC=${gec}&Sec-MS-GEC-Version=1-130.0.2849.68`;
+  const resp = await fetch(url, { headers: { Upgrade: "websocket", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0" } });
+  const ws = resp.webSocket;
+  if (!ws) throw new Error("edge ws fail " + resp.status);
+  ws.accept();
+  const esc = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  return await new Promise((resolve, reject) => {
+    const chunks = []; let done = false;
+    const timer = setTimeout(() => { if (!done) { done = true; try{ws.close()}catch{}; chunks.length ? resolve(concat(chunks)) : reject(new Error("edge timeout")); } }, 30000);
+    function concat(cs){ const n=cs.reduce((a,c)=>a+c.length,0); const o=new Uint8Array(n); let p=0; for(const c of cs){o.set(c,p);p+=c.length} return o; }
+    ws.addEventListener("message", ev => {
+      if (typeof ev.data === "string") {
+        if (ev.data.includes("Path:turn.end")) { done = true; clearTimeout(timer); try{ws.close()}catch{}; chunks.length ? resolve(concat(chunks)) : reject(new Error("edge empty")); }
+      } else {
+        const buf = new Uint8Array(ev.data);
+        const headLen = (buf[0] << 8) | buf[1];
+        chunks.push(buf.slice(2 + headLen));
+      }
+    });
+    ws.addEventListener("error", () => { if (!done) { done = true; clearTimeout(timer); reject(new Error("edge error")); } });
+    const ts = new Date().toISOString();
+    ws.send(`X-Timestamp:${ts}\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":false,"wordBoundaryEnabled":false},"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}`);
+    ws.send(`X-RequestId:${id}\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:${ts}\r\nPath:ssml\r\n\r\n<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='hi-IN'><voice name='${voice}'><prosody rate='+0%'>${esc(text)}</prosody></voice></speak>`);
+  });
+}
+
 export default {
   async fetch(req, env, ctx) {
     const path = new URL(req.url).pathname;
@@ -43,8 +76,13 @@ export default {
       const origin2 = req.headers.get("Origin") || "";
       const h2 = { "Access-Control-Allow-Origin": ALLOWED.includes(origin2) ? origin2 : ALLOWED[0], "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
       if (req.method === "OPTIONS") return new Response(null, { headers: h2 });
+      const { text, engine } = await req.json().catch(() => ({}));
+      if (engine === "edge-swara" || engine === "edge-madhur") {
+        try { const mp3 = await edgeTTS(String(text || "").slice(0, 1200), engine === "edge-swara" ? "hi-IN-SwaraNeural" : "hi-IN-MadhurNeural");
+          return new Response(mp3, { headers: { ...h2, "Content-Type": "audio/mpeg" } });
+        } catch (e) { return Response.json({ error: String(e.message || e) }, { status: 502, headers: h2 }); }
+      }
       if (!env.GEMINI_API_KEY) return Response.json({ error: "no key" }, { status: 502, headers: h2 });
-      const { text } = await req.json().catch(() => ({}));
       if (!text) return Response.json({ error: "khali" }, { status: 400, headers: h2 });
       for (const model of ["gemini-2.5-flash-preview-tts", "gemini-3.1-flash-tts-preview"]) {
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
