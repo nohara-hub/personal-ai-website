@@ -32,6 +32,9 @@ pre{background:var(--s);border:1px solid var(--l);border-radius:12px;padding:12p
 .acts{display:flex;gap:2px;margin:2px 0 0 -10px}
 .act{min-height:40px;padding:0 10px;color:var(--d);font-size:15px;border-radius:10px}.act:hover{background:var(--s)}
 details{margin-bottom:12px;color:var(--d);font-size:15px}details summary{cursor:pointer;list-style:none;color:var(--d);padding:4px 0}details summary::-webkit-details-marker{display:none}details summary::after{content:" ›"}details[open] summary::after{content:" ⌄"}details div{white-space:pre-wrap;border-left:2px solid var(--l);padding-left:12px;margin-top:6px}
+.steps{list-style:none;margin:8px 0 0;padding:0 0 0 18px;border-left:1px solid var(--l)}
+.steps li{position:relative;padding:0 0 14px 6px;color:var(--t)}
+.steps li::before{content:"";position:absolute;left:-23px;top:7px;width:9px;height:9px;border-radius:50%;background:var(--l)}
 small{display:block;color:var(--d);font-size:13px}.err{color:var(--err);margin-bottom:18px}
 .dots i{display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%;background:var(--a);animation:b 1s infinite}.dots i+i{animation-delay:.15s}.dots i+i+i{animation-delay:.3s}
 @keyframes b{40%{transform:translateY(-6px)}}@media(prefers-reduced-motion:reduce){.dots i{animation:none}}
@@ -256,7 +259,7 @@ function paint(box,t,a,done){
  a=a.replace(/<(think|thought)>([\s\S]*?)(<\/\1>|$)/g,(_,x,s)=>{t+=s;return""});
  const open=box.querySelector("details")?.open??false;
  const head=done?"Soch liya":"Soch raha hai…";
- box.innerHTML=(t||!done?`<details${open?" open":""}><summary>${head}</summary><div>${esc(t)||"…"}</div></details>`:"")+(a?md(a):done?"":'<span class="dots"><i></i><i></i><i></i></span>');
+ box.innerHTML=(t||!done?`<details${open?" open":""}><summary>${head}</summary><ul class="steps">${(t.split(/\n+/).map(x=>x.trim()).filter(Boolean).flatMap(x=>x.length>220?x.split(/(?<=[.!?।])\s+/):[x]).map(x=>`<li>${esc(x)}</li>`).join(""))||"<li>…</li>"}</ul></details>`:"")+(a?md(a):done?"":'<span class="dots"><i></i><i></i><i></i></span>');
  if(done){box.querySelectorAll("pre").forEach(p=>p.after(copyBtn(p.textContent,"copy")));const acts=el("div","acts");acts.append(copyBtn(a),speakBtn(a));box.append(acts)}
  return a;
 }
