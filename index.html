@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; worker-src 'self' blob:; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://cdn.jsdelivr.net blob: 'wasm-unsafe-eval'; connect-src 'self' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://personal-ai-website.godanimeindian.workers.dev https://api.z.ai https://api.siliconflow.com https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.mistral.ai https://api.cerebras.ai https://router.huggingface.co">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; worker-src 'self' blob:; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://cdn.jsdelivr.net blob: 'wasm-unsafe-eval'; connect-src 'self' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://personal-ai-website.godanimeindian.workers.dev https://api.z.ai https://api.siliconflow.com https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.mistral.ai https://api.cerebras.ai https://router.huggingface.co https://btokxysmxvjsibprfjyi.supabase.co">
 <script type="importmap">{"imports":{"onnxruntime-web/wasm":"https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/esm/ort.wasm.min.js"}}</script>
 <title>Mera AI Dost — AI chat in Hindi and Hinglish</title>
 <meta name="description" content="Ask in Hindi or Hinglish, by typing or speaking. Free AI chat you can install on your phone.">
@@ -101,7 +101,7 @@ textarea{flex:1;min-width:0;resize:none;outline:0;max-height:150px;padding:8px 1
 <option value="mobile">Phone's own voice</option>
 </select></label>
 <hr>
-<button id="keys">Add API key</button><button id="theme">Light / Dark</button><button id="install">Install app</button>
+<div id="authbox"><button id="login">Login / Sign up</button><small id="authmsg"></small></div><button id="keys">Add API key</button><button id="theme">Light / Dark</button><button id="install">Install app</button>
 <a href="guide.html">Help</a><a href="privacy.html">Privacy and contact</a><hr><small>Past chats</small><div id="list"></div>
 </nav>
 <script>
@@ -123,6 +123,13 @@ const $=id=>document.getElementById(id);
 const get=(k,d="")=>{try{return localStorage.getItem(k)??d}catch{return d}};
 const put=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}};
 const json=k=>{try{const v=JSON.parse(get(k,"[]"));return Array.isArray(v)?v:[]}catch{return[]}};
+
+const SB="https://btokxysmxvjsibprfjyi.supabase.co", SBA="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ0b2t4eXNteHZqc2licHJmanl5aSIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNzY3ODQzODA1NCwiZXhwIjoyMTEzNDE0MDU0fQ.k1sgfZ_mE6CGidGQ9WA6yaVmdnNZiafGxFO5ioiXwSo";
+let sbUser=null; try{sbUser=JSON.parse(get("sbUser","null"))}catch{}
+const sbH=()=>({apikey:SBA,Authorization:"Bearer "+(sbUser?.access_token||SBA),"Content-Type":"application/json"});
+async function sbSave(){ if(!sbUser||!hist.length)return; try{await fetch(SB+"/rest/v1/chats",{method:"POST",headers:{...sbH(),Prefer:"resolution=merge-duplicates"},body:JSON.stringify({id:cur.length===36?cur:undefined,title:hist[0].content.slice(0,40),messages:hist,updated_at:new Date().toISOString()})})}catch{} }
+async function sbLoad(){ if(!sbUser)return; try{const r=await fetch(SB+"/rest/v1/chats?select=id,title,messages,updated_at&order=updated_at.desc&limit=30",{headers:sbH()}); if(!r.ok)return; const rows=await r.json(); if(rows.length){chats=rows.map(x=>({id:x.id,title:x.title,hist:x.messages})); put("chats",JSON.stringify(chats)); if(typeof menu==="function")menu(true); notice("Cloud chats loaded")} }catch{} }
+function authUI(){const b=$("login"); if(!b)return; b.textContent=sbUser?("Logout ("+(sbUser.user?.email||"")+")"):"Login / Sign up";}
 const el=(tag,cls,text="")=>{const e=document.createElement(tag);e.className=cls;e.textContent=text;return e};
 const bar=document.querySelector(".bar");
 let pendingFile=null;
@@ -266,7 +273,7 @@ function save(){
  if(!hist.length)return;
  cur=cur||String(Date.now());
  chats=[{id:cur,title:hist[0].content.slice(0,40),hist},...chats.filter(c=>c.id!==cur)].slice(0,30);
- put("chats",JSON.stringify(chats));put("chat",JSON.stringify(hist));put("curId",cur);
+ put("chats",JSON.stringify(chats));put("chat",JSON.stringify(hist));put("curId",cur);sbSave();
 }
 function openChat(c){stopSpeak();stop?.abort();cur=c?.id||"";hist=c?[...c.hist]:[];put("curId",cur);put("chat",hist.length?JSON.stringify(hist):"");menu(false);view(false);draw()}
 
@@ -471,6 +478,19 @@ $("recstop").onclick=()=>endRec("text");
 $("recsend").onclick=()=>endRec("send");
 draw();grow();
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+
+authUI(); if(sbUser)sbLoad();
+$("login").onclick=async()=>{
+ if(sbUser){sbUser=null;put("sbUser","");authUI();notice("Logged out");return}
+ const email=prompt("Email likho, code aayega"); if(!email)return;
+ let r=await fetch(SB+"/auth/v1/otp",{method:"POST",headers:sbH(),body:JSON.stringify({email,create_user:true})});
+ if(!r.ok){notice("Code nahi gaya, email check karo");return}
+ const code=prompt("Email par aaya code likho"); if(!code)return;
+ r=await fetch(SB+"/auth/v1/verify",{method:"POST",headers:sbH(),body:JSON.stringify({email,token:code,type:"email"})});
+ const d=await r.json().catch(()=>({}));
+ if(!r.ok||!d.access_token){notice("Code galat hai");return}
+ sbUser=d;put("sbUser",JSON.stringify(d));authUI();notice("Login ho gaya");sbLoad();
+};
 </script>
 </body>
 </html>
