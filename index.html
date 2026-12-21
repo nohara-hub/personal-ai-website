@@ -3,31 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; worker-src 'self' blob:; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'unsafe-inline' https://cdn.jsdelivr.net blob: 'wasm-unsafe-eval'; connect-src 'self' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://personal-ai-website.godanimeindian.workers.dev https://api.z.ai https://api.siliconflow.com https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.mistral.ai https://api.cerebras.ai https://router.huggingface.co">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; worker-src 'self' blob:; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://cdn.jsdelivr.net blob: 'wasm-unsafe-eval'; connect-src 'self' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://personal-ai-website.godanimeindian.workers.dev https://api.z.ai https://api.siliconflow.com https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.mistral.ai https://api.cerebras.ai https://router.huggingface.co">
 <script type="importmap">{"imports":{"onnxruntime-web/wasm":"https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/esm/ort.wasm.min.js"}}</script>
-<title>मेरा AI दोस्त — हिंदी और Hinglish में AI चैट</title>
-<meta name="description" content="हिंदी या Hinglish में सवाल पूछो, बोलकर या लिखकर। फ्री AI चैट, फ़ोन में इंस्टॉल कर सकते हो।">
-<meta property="og:title" content="मेरा AI दोस्त"><meta property="og:description" content="हिंदी और Hinglish में फ्री AI चैट">
+<title>Mera AI Dost — AI chat in Hindi and Hinglish</title>
+<meta name="description" content="Ask in Hindi or Hinglish, by typing or speaking. Free AI chat you can install on your phone.">
+<meta property="og:title" content="Mera AI Dost"><meta property="og:description" content="Free AI chat in Hindi and Hinglish">
 <link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
-<meta name="theme-color" content="#13152e">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700&family=Yatra+One&display=swap">
+<meta name="theme-color" content="#101413">
 <style>
-:root{color-scheme:dark;--bg:#13152e;--s:#1e2149;--l:#33377a;--t:#f2f0fb;--d:#a3a6d4;--a:#ffc43d;--on:#1c1600;--lk:#ffd978;--err:#ff8f7d;
- --f:"Mukta","Noto Sans Devanagari",system-ui,sans-serif;--h:"Yatra One","Mukta","Noto Sans Devanagari",serif}
-:root[data-theme=light]{color-scheme:light;--bg:#eef0f8;--s:#fff;--l:#d3d8ec;--t:#171a3a;--d:#575c8c;--a:#f4b01f;--on:#1c1600;--lk:#3b40b8;--err:#b3361f}
+:root{color-scheme:dark;--bg:#101413;--s:#1a201e;--l:#2b3431;--t:#eef2f0;--d:#98a6a1;--a:#4cc3a0;--on:#06231b;--lk:#4cc3a0;--err:#e5786b;--f:system-ui,"Noto Sans","Noto Sans Devanagari",sans-serif}
+:root[data-theme=light]{color-scheme:light;--bg:#fbfaf7;--s:#f0eee8;--l:#dedbd2;--t:#1c211f;--d:#5f6b66;--a:#0b6e55;--on:#fff;--lk:#0b6e55;--err:#b3361f}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--t);font:18px/1.6 var(--f);display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+body{background:var(--bg);color:var(--t);font:18px/1.65 var(--f);display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 button,select,input,textarea{font:inherit;color:inherit;background:none;border:0}
 button{cursor:pointer;min-height:44px;min-width:44px}
 :focus-visible{outline:2px solid var(--lk);outline-offset:2px}
 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
-header{display:flex;align-items:center;gap:4px;padding:6px 8px;border-bottom:1px solid var(--l)}
-#brand{flex:1;margin:0;padding-left:4px;font:400 22px/1.2 var(--h)}
+header{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--l)}
+header select{flex:1;min-width:0;font-weight:600;background:var(--bg)}
 #speakall{color:var(--d)}#speakall[aria-pressed=true]{color:var(--t)}#speakall[aria-pressed=false] .w{display:none}
 main,#set{flex:1;overflow-y:auto;padding:18px 16px}
 main>*,#set>*,footer>*{max-width:720px;margin-left:auto;margin-right:auto}
-.user{background:var(--a);color:var(--on);border-radius:20px 20px 4px 20px;padding:8px 16px;width:fit-content;max-width:85%;margin:0 0 18px auto;white-space:pre-wrap;overflow-wrap:anywhere}
-.ai{margin-bottom:24px;overflow-wrap:anywhere}.ai p{margin:0 0 10px;white-space:pre-wrap}
+.user{background:var(--s);border-radius:20px 20px 4px 20px;padding:10px 16px;width:fit-content;max-width:85%;margin:0 0 18px auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.ai{margin-bottom:26px;overflow-wrap:anywhere}.ai p{margin:0 0 10px;white-space:pre-wrap}.ai h3{font-size:1.1em;margin:14px 0 6px}
 a{color:var(--lk)}code{background:var(--s);border-radius:5px;padding:1px 5px;font-size:.9em}
 pre{background:var(--s);border:1px solid var(--l);border-radius:12px;padding:12px;overflow-x:auto}pre code{padding:0}
 .copy{display:block;font-size:14px;color:var(--d);min-height:32px;padding:0}
@@ -35,18 +33,18 @@ pre{background:var(--s);border:1px solid var(--l);border-radius:12px;padding:12p
 .act{min-height:40px;padding:0 10px;color:var(--d);font-size:15px;border-radius:10px}.act:hover{background:var(--s)}
 details{border-left:2px solid var(--l);padding-left:12px;margin-bottom:12px;color:var(--d);font-size:15px}details div{white-space:pre-wrap}
 small{display:block;color:var(--d);font-size:13px}.err{color:var(--err);margin-bottom:18px}
-.dots i{display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%;background:var(--d);animation:b 1s infinite}.dots i+i{animation-delay:.15s}.dots i+i+i{animation-delay:.3s}
+.dots i{display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%;background:var(--a);animation:b 1s infinite}.dots i+i{animation-delay:.15s}.dots i+i+i{animation-delay:.3s}
 @keyframes b{40%{transform:translateY(-6px)}}@media(prefers-reduced-motion:reduce){.dots i{animation:none}}
-#empty{margin-top:8vh}#empty h2{font:400 clamp(46px,15vw,66px)/1.2 var(--h);margin:0 0 6px}#empty p{margin:0 0 26px;color:var(--d)}
-#empty button{display:block;width:100%;text-align:left;border-top:1px solid var(--l);padding:12px 0;min-height:56px}#empty button:last-child{border-bottom:1px solid var(--l)}
+#empty{text-align:center;margin-top:12vh}#empty h1{font-size:27px;line-height:1.35}
+#empty button{display:block;width:100%;text-align:left;border:1px solid var(--l);border-radius:14px;padding:10px 16px;margin:10px 0}
 footer{padding:8px 12px 10px}
-.bar{display:flex;align-items:flex-end;gap:2px;background:var(--s);border:1px solid var(--l);border-radius:28px;padding:4px}
-.bar:focus-within{border-color:var(--lk)}
+.bar{display:flex;align-items:flex-end;background:var(--s);border:1px solid var(--l);border-radius:26px;padding:4px}
+.bar:focus-within{border-color:var(--a)}
 .bar button{display:inline-flex;align-items:center;justify-content:center;flex:none}
-#attach{color:var(--d);border-radius:50%}#attach.on{color:var(--lk)}
-textarea{flex:1;min-width:0;resize:none;outline:0;max-height:150px;padding:9px 8px}
-#mic,#send{width:44px;height:44px;border-radius:50%;background:var(--a);color:var(--on)}
-#send{display:none}.bar.has #send,.bar.busy #send{display:inline-flex}.bar.has #mic,.bar.busy #mic{display:none}
+#attach.on{color:var(--lk)}
+textarea{flex:1;min-width:0;resize:none;outline:0;max-height:150px;padding:8px 12px}
+#mic,#send{width:44px;height:44px;border-radius:50%}
+#send{background:var(--a);color:var(--on)}
 #recbar{display:flex;align-items:center;gap:8px;padding:4px;border:1px solid var(--l);border-radius:28px;background:var(--s)}
 #recbar button{width:44px;height:44px;border-radius:50%;flex:none;display:inline-flex;align-items:center;justify-content:center}
 #recdel{color:var(--err)}#recstop{background:var(--bg);border:1px solid var(--l)}#recsend{background:var(--a);color:var(--on)}
@@ -54,58 +52,57 @@ textarea{flex:1;min-width:0;resize:none;outline:0;max-height:150px;padding:9px 8
 #wave{flex:1;display:flex;align-items:center;gap:3px;height:36px;overflow:hidden}
 #wave i{flex:1;min-width:2px;height:8%;background:var(--t);border-radius:3px;opacity:.85}
 #recmsg{flex:1;color:var(--d)}
-#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:4;max-width:90vw;background:var(--t);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:16px;text-align:center}
+#toast{position:fixed;left:5vw;right:5vw;margin:auto;width:max-content;bottom:calc(84px + env(safe-area-inset-bottom));z-index:4;max-width:90vw;background:var(--t);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:16px;text-align:center}
 #menu{position:fixed;inset:0 auto 0 0;width:min(84vw,320px);background:var(--s);z-index:2;padding:14px;overflow-y:auto;box-shadow:4px 0 30px #0007}
 #menu>button,#menu>a{display:block;width:100%;text-align:left;padding:8px;color:var(--t);text-decoration:none}
 #menu>label{display:block;padding:8px 8px 4px;color:var(--d);font-size:14px}
 #menu select{display:block;width:100%;margin-top:4px;padding:10px;border:1px solid var(--l);border-radius:12px;background:var(--bg);color:var(--t);font-size:16px}
-#menu hr{border:0;border-top:1px solid var(--l);margin:12px 0}
 .row{display:flex}.row button:first-child{flex:1;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #shade{position:fixed;inset:0;background:#0008;z-index:1}
 #set input{width:100%;border:1px solid var(--l);border-radius:10px;padding:10px;margin:6px 0}
 #set section{border-bottom:1px solid var(--l);padding:12px 0}#set .note{color:var(--d);font-size:15px;margin:10px 0 0}
+#menu hr{border:0;border-top:1px solid var(--l);margin:12px 0}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <header>
-<button id="burger" aria-label="मेन्यू"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
-<h1 id="brand">मेरा AI दोस्त</h1>
-<button id="speakall" aria-label="जवाब अपने-आप सुनाओ" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4H4z"/><path class="w" d="M16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11"/></svg></button>
-<button id="new" aria-label="नई चैट"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+<button id="burger" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+<select id="pick" aria-label="Choose AI"></select>
+<button id="speakall" aria-label="Read replies aloud automatically" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4H4z"/><path class="w" d="M16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11"/></svg></button>
+<button id="new" aria-label="New chat"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
 </header>
-<!-- AD SLOT: सिर्फ़ AdSense approval के बाद -->
+<!-- AD SLOT: only after AdSense approval -->
 <div id="ad" hidden></div>
 <main id="chat"></main>
 <div id="set" hidden></div>
 <div id="toast" role="status" hidden></div>
 <footer><div class="bar">
-<button id="attach" aria-label="फ़ोटो या फ़ाइल लगाओ"><svg viewBox="0 0 24 24"><path d="M20 11l-8.5 8.5a5 5 0 01-7-7L13 4a3.5 3.5 0 015 5l-8.5 8.5a2 2 0 01-3-3L14 8"/></svg></button><input id="file" type="file" accept="image/*,.pdf,.txt,.md" hidden>
-<textarea id="box" rows="1" placeholder="यहाँ लिखो या माइक दबाओ" aria-label="सवाल"></textarea>
-<button id="mic" aria-label="बोलकर लिखो"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 00-3 3v5a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3"/></svg></button>
-<button id="send" aria-label="भेजो"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+<button id="attach" aria-label="Attach photo or file"><svg viewBox="0 0 24 24"><path d="M20 11l-8.5 8.5a5 5 0 01-7-7L13 4a3.5 3.5 0 015 5l-8.5 8.5a2 2 0 01-3-3L14 8"/></svg></button><input id="file" type="file" accept="image/*,.pdf,.txt,.md" hidden>
+<textarea id="box" rows="1" placeholder="Type a message" aria-label="Message"></textarea>
+<button id="mic" aria-label="Speak to type"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 00-3 3v5a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3"/></svg></button>
+<button id="send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
 </div><div id="recbar" hidden>
-<button id="recdel" aria-label="रिकॉर्डिंग मिटाओ"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button>
-<span id="rectime">0:00</span><div id="wave" aria-hidden="true"></div><span id="recmsg" hidden>लिख रहा हूँ…</span>
-<button id="recstop" aria-label="रोको, फिर लिखा हुआ देखो"><svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></svg></button>
-<button id="recsend" aria-label="रोको और भेजो"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+<button id="recdel" aria-label="Discard recording"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button>
+<span id="rectime">0:00</span><div id="wave" aria-hidden="true"></div><span id="recmsg" hidden>Transcribing…</span>
+<button id="recstop" aria-label="Stop and review the text"><svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></svg></button>
+<button id="recsend" aria-label="Stop and send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
 </div></footer>
 <div id="shade" hidden></div>
 <nav id="menu" hidden>
-<label>कौन-सा AI<select id="pick"></select></label>
-<label>आवाज़ चुनो<select id="voice">
-<option value="g:Sulafat">Sulafat — नरम, लड़की</option>
-<option value="g:Achird">Achird — दोस्ताना, लड़का</option>
-<option value="g:Aoede">Aoede — हल्की, लड़की</option>
-<option value="g:Charon">Charon — गंभीर, लड़का</option>
-<option value="edge-swara">Swara — हिंदी, लड़की</option>
-<option value="edge-madhur">Madhur — हिंदी, लड़का</option>
-<option value="piper">Priyamvada — ऑफ़लाइन (64MB)</option>
-<option value="mobile">फ़ोन की अपनी आवाज़</option>
+<label>Voice<select id="voice">
+<option value="g:Sulafat">Sulafat (warm, female)</option>
+<option value="g:Achird">Achird (friendly, male)</option>
+<option value="g:Aoede">Aoede (light, female)</option>
+<option value="g:Charon">Charon (calm, male)</option>
+<option value="edge-swara">Swara (Hindi, female)</option>
+<option value="edge-madhur">Madhur (Hindi, male)</option>
+<option value="piper">Priyamvada (offline, 64MB)</option>
+<option value="mobile">Phone's own voice</option>
 </select></label>
 <hr>
-<button id="keys">API key लगाओ</button><button id="theme">लाइट / डार्क</button><button id="install">ऐप इंस्टॉल करो</button>
-<a href="guide.html">मदद</a><a href="privacy.html">प्राइवेसी और संपर्क</a><hr><small>पुरानी चैट</small><div id="list"></div>
+<button id="keys">Add API key</button><button id="theme">Light / Dark</button><button id="install">Install app</button>
+<a href="guide.html">Help</a><a href="privacy.html">Privacy and contact</a><hr><small>Past chats</small><div id="list"></div>
 </nav>
 <script>
 const API="https://personal-ai-website.godanimeindian.workers.dev/api/chat";
@@ -119,9 +116,9 @@ const P = {
  cerebras:{n:"Cerebras (trial)",u:"https://api.cerebras.ai/v1/chat/completions",k:"https://cloud.cerebras.ai",m:["qwen-3.8-27b","gpt-oss-120b"],x:R},
  zai:{n:"GLM Z.ai",u:"https://api.z.ai/api/paas/v4/chat/completions",k:"https://z.ai/manage-apikey/apikey-list",m:["glm-4.7-flash","glm-4.5-flash"],x:{thinking:{type:"enabled"}}},
  siliconflow:{n:"SiliconFlow",u:"https://api.siliconflow.com/v1/chat/completions",k:"https://cloud.siliconflow.com/account/ak",m:["Qwen/Qwen3-8B"],x:{enable_thinking:true}},
- hf:{n:"HuggingFace (कम फ्री)",u:"https://router.huggingface.co/v1/chat/completions",k:"https://huggingface.co/settings/tokens",m:["openai/gpt-oss-120b"]}
+ hf:{n:"HuggingFace (limited free)",u:"https://router.huggingface.co/v1/chat/completions",k:"https://huggingface.co/settings/tokens",m:["openai/gpt-oss-120b"]}
 };
-const SYSTEM="तुम 'मेरा AI दोस्त' हो। यूज़र की भाषा और लिपि में ही जवाब दो। दोस्त की तरह सीधी, आसान बोलचाल में छोटा जवाब दो। 'एक AI के रूप में' जैसे वाक्य, फालतू भूमिका और ज़्यादा इमोजी मत लगाओ।";
+const SYSTEM="You are 'Mera AI Dost'. Always reply in the user's language and script. Talk like a friend, in simple everyday language, and keep answers short. Do not say things like 'As an AI', skip filler intros, and do not overuse emojis.";
 const $=id=>document.getElementById(id);
 const get=(k,d="")=>{try{return localStorage.getItem(k)??d}catch{return d}};
 const put=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}};
@@ -133,7 +130,7 @@ let chats=json("chats"),hist=json("chat"),cur=get("curId"),stop=null;
 
 // छोटा संदेश (alert की जगह)
 let toastT;
-function notice(m){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,4000)}
+function notice(m,ms=4000){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,ms)}
 
 // पहले escape, फिर markdown: AI का HTML कभी नहीं चलता
 const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -143,12 +140,12 @@ const md=s=>esc(s).split("```").map((p,i)=>i%2?`<pre><code>${p.replace(/^[\w+-]*
  p.split(/\n{2,}/).filter(x=>x.trim()).map(b=>"<p>"+inline(b.replace(/^[*-] /gm,"• ")).replace(/^#{1,6} (.+)$/gm,"<b>$1</b>")+"</p>").join("")).join("");
 
 // ===== आवाज़ (TTS) =====
-const player=new Audio(),NAMES={"g:Sulafat":"Sulafat","g:Achird":"Achird","g:Aoede":"Aoede","g:Charon":"Charon","edge-swara":"Swara","edge-madhur":"Madhur",piper:"Priyamvada",mobile:"फ़ोन"};
+const player=new Audio(),NAMES={"g:Sulafat":"Sulafat","g:Achird":"Achird","g:Aoede":"Aoede","g:Charon":"Charon","edge-swara":"Swara","edge-madhur":"Madhur",piper:"Priyamvada",mobile:"Phone"};
 const GSTYLE="Say this in a warm, natural, friendly voice like an Indian friend chatting. Clear Hindi, English words pronounced the Indian way, relaxed pace, not like a news reader: ";
 let job=0,spkBtn=null,geminiRest=0,piper=null;
 const gem=e=>e.startsWith("g:");
-function stopSpeak(){job++;player.pause();window.speechSynthesis?.cancel();if(spkBtn)spkBtn.textContent="सुनो";spkBtn=null}
-const plain=s=>s.replace(/```[\s\S]*?```/g," कोड स्क्रीन पर है। ").replace(/\[([^\]]+)\]\([^)]+\)/g,"$1").replace(/https?:\/\/\S+/g,"").replace(/\p{Extended_Pictographic}/gu,"").replace(/[*#`>_|]/g,"").trim().slice(0,5000);
+function stopSpeak(){job++;player.pause();window.speechSynthesis?.cancel();if(spkBtn)spkBtn.textContent="Listen";spkBtn=null}
+const plain=s=>s.replace(/```[\s\S]*?```/g," The code is shown on screen. ").replace(/\[([^\]]+)\]\([^)]+\)/g,"$1").replace(/https?:\/\/\S+/g,"").replace(/\p{Extended_Pictographic}/gu,"").replace(/[*#`>_|]/g,"").trim().slice(0,5000);
 function pieces(s,n){
  const out=[];let c="";
  for(const p of s.match(/[^.!?।\n]+[.!?।\n]*|[.!?।\n]+/g)||[]){
@@ -174,11 +171,11 @@ async function mobileSay(text,my){
 }
 async function piperBlob(text,btn){
  if(!piper){
-  if(get("piperOk")!=="1"){if(!confirm("हिंदी आवाज़ पहली बार लगभग 64MB+ डाउनलोड करेगी। करें?"))throw Error("mana kiya");put("piperOk","1")}
+  if(get("piperOk")!=="1"){if(!confirm("The Hindi voice downloads about 64MB the first time. Continue?"))throw Error("mana kiya");put("piperOk","1")}
   const tts=await import("https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.5/dist/piper-tts-web.js");
   const id="hi_IN-priyamvada-medium";
   tts.PATH_MAP[id]="../../../../rhasspy/piper-voices/resolve/main/hi/hi_IN/priyamvada/medium/"+id+".onnx";
-  try{piper=await tts.TtsSession.create({voiceId:id,progress:p=>{if(spkBtn===btn&&p.total)btn.textContent="डाउनलोड "+Math.round(p.loaded*100/p.total)+"%"}})}
+  try{piper=await tts.TtsSession.create({voiceId:id,progress:p=>{if(spkBtn===btn&&p.total)btn.textContent="Downloading "+Math.round(p.loaded*100/p.total)+"%"}})}
   catch(e){tts.TtsSession._instance=null;throw e}
  }
  return piper.predict(text);
@@ -221,10 +218,10 @@ async function speak(text,btn){
  // पहला टुकड़ा छोटा, ताकि आवाज़ जल्दी शुरू हो
  const first=pieces(clean,gem(chain[0])?350:500)[0]||clean;
  const list=[first,...pieces(clean.slice(first.length),gem(chain[0])?1200:500)];
- btn.textContent="आवाज़ बन रही है…";
+ btn.textContent="Preparing voice…";
  let e=0,pre=null;
  for(let i=0;i<list.length&&my===job;){
-  const engine=chain[e],label="रोको ("+(NAMES[engine]||engine)+")";
+  const engine=chain[e],label="Stop ("+(NAMES[engine]||engine)+")";
   try{
    if(engine==="mobile"){btn.textContent=label;await mobileSay(list[i],my)}
    else{
@@ -237,17 +234,17 @@ async function speak(text,btn){
    i++;
   }catch(err){
    if(my!==job)return;pre=null;
-   if(++e>=chain.length){stopSpeak();btn.textContent="आवाज़ नहीं चली, फिर दबाओ";return}
+   if(++e>=chain.length){stopSpeak();btn.textContent="Voice failed, tap again";return}
   }
  }
  if(my===job)stopSpeak();
 }
-function speakBtn(text){const b=el("button","act say","सुनो");b.onclick=()=>speak(text,b);return b}
-function copyBtn(text,cls="act"){const b=el("button",cls,"कॉपी");b.onclick=()=>navigator.clipboard.writeText(text).then(()=>b.textContent="कॉपी हो गया");return b}
+function speakBtn(text){const b=el("button","act say","Listen");b.onclick=()=>speak(text,b);return b}
+function copyBtn(text,cls="act"){const b=el("button",cls,"Copy");b.onclick=()=>navigator.clipboard.writeText(text).then(()=>b.textContent="Copied");return b}
 function paint(box,t,a,done){
  a=a.replace(/<(think|thought)>([\s\S]*?)(<\/\1>|$)/g,(_,x,s)=>{t+=s;return""});
  const open=box.querySelector("details")?.open??!done;
- box.innerHTML=(t?`<details${open?" open":""}><summary>सोच-विचार</summary><div>${esc(t)}</div></details>`:"")+(a?md(a):done?"":'<span class="dots"><i></i><i></i><i></i></span>');
+ box.innerHTML=(t?`<details${open?" open":""}><summary>Thinking</summary><div>${esc(t)}</div></details>`:"")+(a?md(a):done?"":'<span class="dots"><i></i><i></i><i></i></span>');
  if(done){box.querySelectorAll("pre").forEach(p=>p.after(copyBtn(p.textContent,"copy")));const acts=el("div","acts");acts.append(copyBtn(a),speakBtn(a));box.append(acts)}
  return a;
 }
@@ -259,8 +256,8 @@ function draw(){
   if(m.role!=="user")paint(d,m.think||"",m.content,true);
  }
  if(!hist.length){
-  c.innerHTML='<div id="empty"><h2>नमस्ते।</h2><p>बोलकर पूछो या लिखकर।</p></div>';
-  for(const q of["मेरे लिए आज का पढ़ाई का प्लान बनाओ","इस मैसेज का अंग्रेज़ी जवाब लिखने में मदद करो","घर के सामान से आज क्या पकाऊँ?"]){
+  c.innerHTML='<div id="empty"><h1>Hello.<br>What would you like to ask today?</h1></div>';
+  for(const q of["Make me a study plan for today","Help me write a reply to this message","What can I cook with what I have at home?"]){
    const b=el("button","",q);b.onclick=()=>{$("box").value=q;grow();$("box").focus()};$("empty").append(b)}
  }
  bottom();
@@ -273,7 +270,7 @@ function save(){
 }
 function openChat(c){stopSpeak();stop?.abort();cur=c?.id||"";hist=c?[...c.hist]:[];put("curId",cur);put("chat",hist.length?JSON.stringify(hist):"");menu(false);view(false);draw()}
 
-const why=s=>({400:"रिक्वेस्ट या key गलत है",401:"key गलत है",402:"फ्री क्रेडिट खत्म",403:"इजाज़त नहीं है",404:"मॉडल नहीं मिला",413:"चैट लंबी हो गई, नई चैट शुरू करो",429:"लिमिट खत्म, थोड़ी देर बाद कोशिश करो"}[s]||"AI सर्वर में दिक्कत")+" ("+s+")";
+const why=s=>({400:"Bad request or wrong key",401:"Wrong key",402:"Free credit finished",403:"Permission denied",404:"Model not found",413:"Chat is too long, start a new chat",429:"Limit reached, try again in a while"}[s]||"AI server problem")+" ("+s+")";
 async function stream(r,on){
  const rd=r.body.pipeThrough(new TextDecoderStream()).getReader();let buf="";
  for(;;){
@@ -305,8 +302,8 @@ async function send(){
  view(false);if(!hist.length)$("chat").textContent="";
  $("box").value="";grow();
  const mine=el("div","user",q),box=el("div","ai");$("chat").append(mine,box);paint(box,"","");bottom();
- const ctl=stop=new AbortController();bar.classList.add("busy");$("send").innerHTML='<svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></svg>';$("send").ariaLabel="रोको";
- const msgs=[{role:"system",content:SYSTEM},...hist.slice(-20).map(m=>({role:m.role,content:m.content})),{role:"user",content:q||"इस फ़ाइल/फ़ोटो को देखो और बताओ।",...(pendingFile?{file:pendingFile}:{})}];
+ const ctl=stop=new AbortController();bar.classList.add("busy");$("send").innerHTML='<svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></svg>';$("send").ariaLabel="Stop";
+ const msgs=[{role:"system",content:SYSTEM},...hist.slice(-20).map(m=>({role:m.role,content:m.content})),{role:"user",content:q||"Look at this file/photo and tell me about it.",...(pendingFile?{file:pendingFile}:{})}];
  const first=$("pick").value;
  let tries=[first,...Object.keys(P).filter(i=>i!==first)].filter(i=>P[i]&&get("key_"+i)).flatMap(i=>P[i].m.map(m=>[i,m]));
  if(first==="free"||!tries.length)tries=[["free"]];
@@ -321,13 +318,13 @@ async function send(){
     const c="t"in j||"a"in j?j:chunk(j);t+=c.t||"";a+=c.a||"";
     if(!wait){wait=true;requestAnimationFrame(()=>{wait=false;if(stop===ctl){const near=$("chat").scrollHeight-$("chat").scrollTop-$("chat").clientHeight<120;paint(box,t,a);if(near)bottom()}})}
    });
-   if(t||a)break;error="खाली जवाब आया";
+   if(t||a)break;error="Empty reply received";
   }catch(e){
    if(ctl.signal.aborted)break;
-   error="कनेक्ट नहीं हुआ। इंटरनेट या provider की रोक (CORS) देखो।";if(t||a)break;
+   error="Could not connect. Check your internet, or the provider may be blocking the request (CORS).";if(t||a)break;
   }
  }
- const sent=pendingFile;pendingFile=null;$("attach").classList.remove("on");$("box").placeholder="यहाँ लिखो या माइक दबाओ";$("file").value="";stop=null;bar.classList.remove("busy");$("send").innerHTML=sendIcon;$("send").ariaLabel="भेजो";grow();
+ const sent=pendingFile;pendingFile=null;$("attach").classList.remove("on");$("box").placeholder="Type a message";$("file").value="";stop=null;bar.classList.remove("busy");$("send").innerHTML=sendIcon;$("send").ariaLabel="Send";grow();
  if(!box.isConnected)return; // बीच में दूसरी चैट खोल ली
  const shown=a?paint(box,t,a,true):"";
  if(shown){
@@ -335,26 +332,26 @@ async function send(){
   if(error&&!ctl.signal.aborted)box.append(el("small","err",error));
   if(get("autospeak")==="1")box.querySelector(".say").click();
   hist.push({role:"user",content:q+(sent?" [file: "+sent.name+"]":"")},{role:"assistant",content:shown,think:t.slice(0,3000)});hist=hist.slice(-40);save();
- }else{box.className="err";box.textContent=ctl.signal.aborted?"रोक दिया।":error||"जवाब नहीं आया।";$("box").value=q;grow()}
+ }else{box.className="err";box.textContent=ctl.signal.aborted?"Stopped.":error||"No reply received.";$("box").value=q;grow()}
 }
 const sendIcon=$("send").innerHTML;
 const grow=()=>{const b=$("box");b.style.height="auto";b.style.height=Math.min(b.scrollHeight,150)+"px";bar.classList.toggle("has",!!b.value.trim()||!!pendingFile)};
 function menu(o){$("menu").hidden=$("shade").hidden=!o;if(!o)return;
  $("list").textContent="";
- for(const c of chats){const row=el("div","row"),b=el("button","",c.title),x=el("button","","✕");x.ariaLabel="चैट मिटाओ";
+ for(const c of chats){const row=el("div","row"),b=el("button","",c.title),x=el("button","","✕");x.ariaLabel="Delete chat";
   b.onclick=()=>openChat(c);
-  x.onclick=()=>{if(!confirm("ये चैट मिटाएँ?"))return;chats=chats.filter(y=>y!==c);put("chats",JSON.stringify(chats));if(c.id===cur)openChat();else menu(true)};
+  x.onclick=()=>{if(!confirm("Delete this chat?"))return;chats=chats.filter(y=>y!==c);put("chats",JSON.stringify(chats));if(c.id===cur)openChat();else menu(true)};
   row.append(b,x);$("list").append(row)}
 }
 function view(keys){$("set").hidden=!keys;$("chat").hidden=keys}
 
-$("pick").add(new Option("Free (बिना key)","free"));
-const back=el("button","","← चैट पर वापस");back.onclick=()=>view(false);$("set").append(back);
-$("set").append(el("p","note","Gemini की key लगाओगे तो माइक और आवाज़ भी तुम्हारी अपनी key से चलेंगे, इसलिए लिमिट जल्दी खत्म नहीं होगी।"));
+$("pick").add(new Option("Free (no key)","free"));
+const back=el("button","","← Back to chat");back.onclick=()=>view(false);$("set").append(back);
+$("set").append(el("p","note","If you add a Gemini key, the mic and voice also run on your own key, so the free limit does not run out quickly."));
 for(const[id,p]of Object.entries(P)){
  $("pick").add(new Option(p.n,id));
- const s=el("section","");s.innerHTML=`<b>${p.n}</b> <small></small><a href="${p.k}" target="_blank" rel="noopener">key यहाँ से लो</a><input type="password" placeholder="key चिपकाओ, अपने-आप सेव होगी" autocomplete="off"><button>key हटाओ</button>`;
- const i=s.querySelector("input"),st=s.querySelector("small"),show=()=>st.textContent=get("key_"+id)?"key लगी है":"key नहीं है";
+ const s=el("section","");s.innerHTML=`<b>${p.n}</b> <small></small><a href="${p.k}" target="_blank" rel="noopener">Get key here</a><input type="password" placeholder="Paste key, it saves automatically" autocomplete="off"><button>Remove key</button>`;
+ const i=s.querySelector("input"),st=s.querySelector("small"),show=()=>st.textContent=get("key_"+id)?"Key added":"No key";
  i.oninput=()=>{if(i.value.trim()){put("key_"+id,i.value.trim());$("pick").value=id;put("pick",id);show()}};
  s.querySelector("button").onclick=()=>{i.value="";put("key_"+id,"");show()};show();$("set").append(s);
 }
@@ -365,23 +362,23 @@ $("new").onclick=()=>openChat();$("burger").onclick=()=>menu(true);$("shade").on
 $("keys").onclick=()=>{menu(false);view(true)};
 $("voice").value=get("voice","g:Sulafat");if(!$("voice").value)$("voice").value="g:Sulafat";
 $("voice").onchange=()=>put("voice",$("voice").value);
-const theme=v=>{document.documentElement.dataset.theme=v;document.querySelector('[name=theme-color]').content=v==="light"?"#eef0f8":"#13152e"};
+const theme=v=>{document.documentElement.dataset.theme=v;document.querySelector('[name=theme-color]').content=v==="light"?"#fbfaf7":"#101413"};
 theme(get("theme",matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"));
 $("theme").onclick=()=>{const v=document.documentElement.dataset.theme==="light"?"dark":"light";theme(v);put("theme",v)};
 let prompter;addEventListener("beforeinstallprompt",e=>{e.preventDefault();prompter=e});
-$("install").onclick=()=>{menu(false);prompter?prompter.prompt():notice("ब्राउज़र के ⋮ मेन्यू में 'Install app' या 'Add to Home screen' दबाओ।")};
+$("install").onclick=()=>{menu(false);prompter?prompter.prompt():notice("In the browser's ⋮ menu, tap 'Install app' or 'Add to Home screen'.")};
 $("attach").onclick=()=>$("file").click();
 $("file").onchange=()=>{const f=$("file").files[0];if(!f)return;
- if(f.size>4000000){notice("फ़ाइल 4MB से छोटी रखो");return}
- const rd=new FileReader();rd.onload=()=>{pendingFile={name:f.name,mime:f.type||"text/plain",data:String(rd.result).split(",")[1]};$("attach").classList.add("on");$("box").placeholder="फ़ाइल लग गई: "+f.name;grow()};rd.readAsDataURL(f);};
+ if(f.size>4000000){notice("Keep the file under 4MB");return}
+ const rd=new FileReader();rd.onload=()=>{pendingFile={name:f.name,mime:f.type||"text/plain",data:String(rd.result).split(",")[1]};$("attach").classList.add("on");$("box").placeholder="File attached: "+f.name;grow()};rd.readAsDataURL(f);};
 const setAuto=on=>{put("autospeak",on?"1":"");$("speakall").setAttribute("aria-pressed",on?"true":"false")};
 setAuto(get("autospeak")==="1");
-$("speakall").onclick=()=>{const on=get("autospeak")!=="1";setAuto(on);if(!on)stopSpeak();notice(on?"अब जवाब अपने-आप सुनाए जाएँगे":"अपने-आप सुनाना बंद")};
+$("speakall").onclick=()=>{const on=get("autospeak")!=="1";setAuto(on);if(!on)stopSpeak();notice(on?"Replies will be read aloud automatically":"Auto read-aloud is off")};
 
-// ===== माइक =====
-// पुराना ब्राउज़र-SpeechRecognition हटा दिया: कई फ़ोन/ब्राउज़र में वो शुरू होकर अटक जाता था और बंद/मिटाना/भेजना कुछ नहीं चलता था।
-// अब हमेशा खुद रिकॉर्ड करते हैं (बटन तुरंत चलते हैं), फिर Gemini से टेक्स्ट बनता है।
-const STT_PROMPT="इस आवाज़ को बिलकुल वैसा ही टेक्स्ट में लिखो जैसा बोला गया, कुछ और मत लिखो (कोई जवाब या समझाइश नहीं)। हिंदी हो तो देवनागरी में लिखो, अंग्रेज़ी शब्द Roman में। आवाज़ खाली हो तो कुछ मत लिखो।";
+// ===== Mic =====
+// The old browser SpeechRecognition was removed: on many phones it started and then hung, so stop/discard/send did nothing.
+// Now the app records audio itself (buttons respond instantly) and Gemini turns it into text.
+const STT_PROMPT="Transcribe this audio exactly as spoken. Write only the transcript, no reply and no explanation. If it is Hindi, write it in Devanagari script; keep English words in Roman letters. If the audio is empty or silent, write nothing.";
 const LV=32,levels=Array(LV).fill(0),bars=[];
 for(let i=0;i<LV;i++){const b=document.createElement("i");$("wave").append(b);bars.push(b)}
 let mic=null,micOpening=false,sttCtl=null;
@@ -392,11 +389,12 @@ function recUI(s){ // "off" | "rec" | "busy"
 }
 async function startRec(){
  if(mic||micOpening||sttCtl)return;micOpening=true;
+ let stream=null;
  try{
   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error("support");
-  const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
   const type=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus"].find(t=>MediaRecorder.isTypeSupported(t));
-  const rec=new MediaRecorder(stream,{...(type&&{mimeType:type}),audioBitsPerSecond:32000});
+  let rec;try{rec=new MediaRecorder(stream,{...(type&&{mimeType:type}),audioBitsPerSecond:32000})}catch{rec=new MediaRecorder(stream)}
   const m={rec,stream,chunks:[],t0:Date.now()};
   rec.ondataavailable=e=>{if(e.data.size)m.chunks.push(e.data)};
   try{const AC=window.AudioContext||window.webkitAudioContext;m.ctx=new AC();m.an=m.ctx.createAnalyser();m.an.fftSize=256;m.buf=new Uint8Array(256);m.ctx.createMediaStreamSource(stream).connect(m.an)}catch{m.an=null}
@@ -411,7 +409,15 @@ async function startRec(){
    m.raf=requestAnimationFrame(loop)};
   m.raf=requestAnimationFrame(loop);
  }catch(e){
-  notice(e.message==="support"?"इस ब्राउज़र में माइक रिकॉर्डिंग नहीं चलती। Chrome में खोलो।":"माइक की इजाज़त दो, फिर दबाओ। (ऐप दूसरे ऐप के अंदर खुला हो तो Chrome में खोलो।)");
+  stream?.getTracks().forEach(t=>t.stop());
+  const n=e.name||"";
+  let msg;
+  if(e.message==="support")msg="This browser cannot record audio. Open the site in Chrome.";
+  else if(n==="NotAllowedError"||n==="SecurityError")msg="Microphone is blocked for this site. Tap the icon left of the address bar, then Permissions, Microphone, Allow. Then reload the page.";
+  else if(n==="NotFoundError")msg="No microphone found on this device.";
+  else if(n==="NotReadableError")msg="The microphone is being used by another app. Close it and try again.";
+  else msg="Mic error: "+(n||"unknown")+(e.message?" - "+e.message:"");
+  notice(msg,8000);
  }
  micOpening=false;
 }
@@ -438,7 +444,7 @@ async function sttDirect(key,mime,data,signal){
  return"";
 }
 async function transcribe(blob,thenSend){
- if(blob.size<1500){recUI("off");notice("आवाज़ नहीं आई, फिर से बोलो");return}
+ if(blob.size<1500){recUI("off");notice("No sound recorded, please speak again");return}
  const ctl=sttCtl=new AbortController(),mime=(blob.type||"audio/webm").split(";")[0];
  try{
   const data=await b64(blob);let text="";
@@ -451,12 +457,12 @@ async function transcribe(blob,thenSend){
   }
   if(ctl.signal.aborted)return;
   recUI("off");
-  if(!text){notice("आवाज़ समझ नहीं आई, फिर बोलो");return}
+  if(!text){notice("Could not understand the audio, please try again");return}
   $("box").value=($("box").value+" "+text).trim();grow();
   if(thenSend)send();else $("box").focus();
  }catch(e){
   if(ctl.signal.aborted)return;
-  recUI("off");notice(e.message==="limit"?"बहुत जल्दी-जल्दी हो गया, 1 मिनट रुको":"आवाज़ नहीं पहुँची। नेट देखो और फिर बोलो।");
+  recUI("off");notice(e.message==="limit"?"Too many requests, wait a minute":"Audio did not go through. Check your internet and try again.");
  }finally{if(sttCtl===ctl)sttCtl=null}
 }
 $("mic").onclick=()=>{stopSpeak();startRec()};

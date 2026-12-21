@@ -1,21 +1,17 @@
-<!DOCTYPE html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>प्राइवेसी और संपर्क — मेरा AI दोस्त</title><meta name="description" content="मेरा AI दोस्त: प्राइवेसी और संपर्क">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700&family=Yatra+One&display=swap">
-<style>
-:root{color-scheme:dark;--bg:#13152e;--t:#f2f0fb;--d:#a3a6d4;--l:#33377a;--lk:#ffd978}
-@media(prefers-color-scheme:light){:root{color-scheme:light;--bg:#eef0f8;--t:#171a3a;--d:#575c8c;--l:#d3d8ec;--lk:#3b40b8}}
-body{margin:0;background:var(--bg);color:var(--t);font:18px/1.7 "Mukta","Noto Sans Devanagari",system-ui,sans-serif;padding:20px max(20px,calc((100vw - 640px)/2)) 48px}
-h1{font:400 34px/1.25 "Yatra One","Mukta",serif;margin:18px 0 8px}h2{font-size:20px;margin:28px 0 4px}p{margin:0 0 12px}
-a{color:var(--lk)}.back{display:inline-block;min-height:44px;line-height:44px}
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy and Contact — Mera AI Dost</title><meta name="description" content="Mera AI Dost: Privacy and Contact"><style>
+:root{color-scheme:dark;--bg:#101413;--t:#eef2f0;--d:#98a6a1;--a:#4cc3a0}
+@media(prefers-color-scheme:light){:root{color-scheme:light;--bg:#fbfaf7;--t:#1c211f;--d:#5f6b66;--a:#0b6e55}}
+body{margin:0;background:var(--bg);color:var(--t);font:18px/1.7 system-ui,"Noto Sans","Noto Sans Devanagari",sans-serif;max-width:680px;margin:auto;padding:20px}
+h2{font-size:20px;margin:26px 0 4px}a{color:var(--a)}p{margin:0 0 12px}
 </style></head><body>
-<a class="back" href="./">← चैट पर वापस</a>
-<h1>प्राइवेसी और संपर्क</h1>
-<h2>डेटा कहाँ जाता है</h2>
-<p>चैट और तुम्हारी key तुम्हारे ब्राउज़र में सेव होती हैं। Free मोड में सवाल हमारे Cloudflare Worker से होकर AI कंपनी (जैसे Google, Groq) को जाता है। अपनी key हो तो सीधे उस कंपनी को। फ़ेल होने पर दूसरी कंपनी को भी जा सकता है।</p>
-<p>Free tier में AI कंपनी सवाल अपने मॉडल सुधारने के लिए इस्तेमाल कर सकती है। पासवर्ड, OTP या बैंक की जानकारी मत लिखो।</p>
-<h2>माइक और आवाज़</h2>
-<p>माइक दबाने पर तुम्हारी रिकॉर्डिंग टेक्स्ट बनाने के लिए Google के Gemini को जाती है। Free मोड में यह हमारे Cloudflare Worker से होकर जाती है, और अपनी Gemini key हो तो सीधे Google को। रिकॉर्डिंग हम अपने पास सेव नहीं करते।</p>
-<p>जवाब सुनने पर जवाब का टेक्स्ट आवाज़ बनाने के लिए Google (Gemini) या Microsoft (Swara/Madhur आवाज़) को जाता है। "फ़ोन की अपनी आवाज़" और "ऑफ़लाइन" चुनने पर टेक्स्ट फ़ोन से बाहर नहीं जाता।</p>
-<p>Cloudflare रिक्वेस्ट की लिमिट लगाने के लिए तुम्हारा IP address देखता है।</p>
-<h2>संपर्क</h2>
-<p><a href="https://github.com/nohara-hub/personal-ai-website/issues">GitHub Issues पर लिखो</a> (ये सबको दिखता है)।</p>
+<p><a href="./">← Back to chat</a></p><h1>Privacy and Contact</h1>
+<h2>Where your data goes</h2>
+<p>Your chats and your keys are saved in your browser. In Free mode your question goes through our Cloudflare Worker to an AI company (such as Google or Groq). With your own key it goes straight to that company. If one fails, it may be sent to another company.</p>
+<p>On free tiers, AI companies may use questions to improve their models. Do not type passwords, OTPs or bank details.</p>
+<h2>Mic and voice</h2>
+<p>When you use the mic, your recording is sent to Google Gemini to turn it into text. In Free mode it passes through our Cloudflare Worker; with your own Gemini key it goes straight to Google. We do not store recordings.</p>
+<p>When you listen to a reply, its text is sent to Google (Gemini) or Microsoft (Swara and Madhur voices) to make the audio. If you choose "Phone's own voice" or the offline voice, the text stays on your phone.</p>
+<p>Cloudflare sees your IP address to apply request limits.</p>
+<h2>Contact</h2>
+<p><a href="https://github.com/nohara-hub/personal-ai-website/issues">Write on GitHub Issues</a> (everyone can see it).</p>
 </body></html>

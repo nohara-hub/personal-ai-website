@@ -136,7 +136,7 @@ export default {
       for (const model of ["gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-2.5-flash"]) {
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
           method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-          body: JSON.stringify({ contents: [{ parts: [{ text: "इस आवाज़ को बिलकुल वैसा ही टेक्स्ट में लिखो जैसा बोला गया, कुछ और मत लिखो (कोई जवाब या समझाइश नहीं)। हिंदी हो तो देवनागरी में लिखो, अंग्रेज़ी शब्द Roman में। आवाज़ खाली हो तो कुछ मत लिखो." }, { inlineData: { mimeType: (mime || "audio/webm").split(";")[0], data } }] }] }),
+          body: JSON.stringify({ contents: [{ parts: [{ text: "Transcribe this audio exactly as spoken. Write only the transcript, no reply and no explanation. If it is Hindi, write it in Devanagari script; keep English words in Roman letters. If the audio is empty or silent, write nothing." }, { inlineData: { mimeType: (mime || "audio/webm").split(";")[0], data } }] }] }),
         });
         const j = await r.json().catch(() => ({}));
         const text = j.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("").trim();
