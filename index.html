@@ -378,6 +378,11 @@ document.querySelectorAll("[data-skill]").forEach(b=>b.onchange=()=>{const c=JSO
 document.querySelectorAll("[data-sdel]").forEach(b=>b.onclick=()=>{const c=JSON.parse(get("skills")||"[]");c.splice(+b.dataset.sdel,1);put("skills",JSON.stringify(c));showSkills()})}
 showSkills();
 $("addskill").onclick=()=>{const n=prompt("Skill ka naam");if(!n)return;const t=prompt("Skill mein AI ko kya karna hai, likho");if(!t)return;const c=JSON.parse(get("skills")||"[]");c.push([n,t,1]);put("skills",JSON.stringify(c));showSkills();alert("Skill jud gayi")};
+$("skillfile").onchange=async e=>{const f=e.target.files[0];if(!f)return;const t=await f.text();const c=JSON.parse(get("skills")||"[]");c.push([f.name,t.slice(0,8000),1]);put("skills",JSON.stringify(c));showSkills();alert("Skill upload ho gayi")};
+$("skillrepo").onclick=async()=>{let u=prompt("GitHub repo ka link dalo");if(!u)return;const m=u.match(/github\.com\/([^/]+)\/([^/#]+)/);if(!m){alert("GitHub repo link dalo");return}
+for(const f of ["SKILL.md","README.md"]){try{const r=await fetch(`https://raw.githubusercontent.com/${m[1]}/${m[2].replace(/\.git$/,"")}/main/${f}`);if(r.ok){const t=await r.text();const c=JSON.parse(get("skills")||"[]");c.push([m[2],t.slice(0,8000),1]);put("skills",JSON.stringify(c));showSkills();alert("Repo skill jud gayi");return}}catch(e){}}
+alert("Repo mein SKILL ya README nahi mila")};
+let installEvt=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e;const b=document.createElement("button");b.textContent="📱 App install karo";b.style.cssText="position:fixed;right:12px;bottom:90px;z-index:40";b.onclick=async()=>{installEvt.prompt()};document.body.appendChild(b)});
 const sendIcon=$("send").innerHTML;
 const grow=()=>{const b=$("box");b.style.height="auto";b.style.height=Math.min(b.scrollHeight,150)+"px";bar.classList.toggle("has",!!b.value.trim()||!!pendingFile)};
 function menu(o){$("menu").hidden=$("shade").hidden=!o;if(!o)return;
@@ -537,6 +542,8 @@ $("login").onclick=async()=>{
 <small>Tools</small><div id="tools"></div>
 <small>Connect karo</small><div id="conns"></div>
 <small>Skills</small><div id="skills"></div>
+<label style="display:block">Skill file upload <input type="file" id="skillfile" accept=".md,.txt"></label>
+<button id="skillrepo" style="width:100%">Repo link se skill lagao</button>
 <button id="addskill" style="width:100%">＋ Skill lagao</button>
 <button id="addconn" style="width:100%">＋ Custom connector</button><div id="customconns"></div>
 <small>Custom connector mein naam aur MCP URL dalo, jaise Polyfork: https://polyfork.dev/mcp</small></div>
