@@ -88,7 +88,19 @@ async function edgeTTS(text, voice) {
 
 export default {
   async fetch(req, env, ctx) {
-    const path = new URL(req.url).pathname;
+    const url0 = new URL(req.url), path = url0.pathname;
+    if (path === "/api/github/login") {
+      if (!env.GITHUB_CLIENT_ID) return new Response("GitHub app abhi nahi bana. Owner ko GitHub OAuth app banana hoga.", {status:503});
+      const u = "https://github.com/login/oauth/authorize?client_id=" + env.GITHUB_CLIENT_ID + "&scope=repo%20read:user&redirect_uri=" + encodeURIComponent(url0.origin + "/api/github/callback");
+      return Response.redirect(u, 302);
+    }
+    if (path === "/api/github/callback") {
+      const code = url0.searchParams.get("code");
+      if (!code || !env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) return Response.redirect(url0.origin + "/#gherror=1", 302);
+      const r = await fetch("https://github.com/login/oauth/access_token", {method:"POST", headers:{"Content-Type":"application/json",Accept:"application/json"}, body:JSON.stringify({client_id:env.GITHUB_CLIENT_ID, client_secret:env.GITHUB_CLIENT_SECRET, code})});
+      const d = await r.json().catch(()=>({}));
+      return Response.redirect(url0.origin + "/#" + (d.access_token ? "ghtoken=" + encodeURIComponent(d.access_token) : "gherror=1"), 302);
+    }
     if (!path.startsWith("/api/")) return env.ASSETS.fetch(req);
     const origin = req.headers.get("Origin") || "";
     const h = { "Access-Control-Allow-Origin": ALLOWED.includes(origin) ? origin : ALLOWED[0], "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "POST, OPTIONS", Vary: "Origin" };
