@@ -39,6 +39,14 @@ footer{padding:8px 12px 10px}
 textarea{flex:1;min-width:0;resize:none;outline:0;max-height:150px;padding:8px 12px}
 #send{background:var(--a);color:var(--on);border-radius:50%}
 #mic.on{color:#e5786b}
+#recbar{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--l);border-radius:28px;background:var(--s)}
+#recbar[hidden]{display:none}
+#wave{flex:1;display:flex;align-items:center;gap:2px;height:34px;overflow:hidden}
+#wave i{flex:1;background:var(--t);border-radius:2px;min-height:3px;animation:wv .7s ease-in-out infinite alternate}
+@keyframes wv{from{height:15%}to{height:95%}}
+#rectime{font-variant-numeric:tabular-nums;opacity:.7}
+#recsend{background:#7db3e8;color:#fff;border-radius:50%;width:42px;height:42px;font-size:20px}
+#recstop{background:var(--bg,#eee);border-radius:50%;width:42px;height:42px}
 #menu{position:fixed;inset:0 auto 0 0;width:min(84vw,320px);background:var(--s);z-index:2;padding:14px;overflow-y:auto;box-shadow:4px 0 30px #0007}
 #menu>button,#menu>a{display:block;width:100%;text-align:left;padding:8px;color:var(--t);text-decoration:none}
 .row{display:flex}.row button:first-child{flex:1;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -64,7 +72,7 @@ textarea{flex:1;min-width:0;resize:none;outline:0;max-height:150px;padding:8px 1
 <button id="mic" aria-label="Bol kar likho"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 00-3 3v5a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3"/></svg></button>
 <textarea id="box" rows="1" placeholder="Apna sawal likho" aria-label="Sawal"></textarea>
 <button id="send" aria-label="Bhejo"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
-</div></footer>
+</div><div id="recbar" hidden><button id="recdel" aria-label="Mitao">🗑</button><span id="rectime">0:00</span><div id="wave"></div><button id="recstop" aria-label="Roko">⏹</button><button id="recsend" aria-label="Seedha bhejo">↑</button></div></footer>
 <div id="shade" hidden></div>
 <nav id="menu" hidden>
 <button id="keys">API key lagao</button>
@@ -312,8 +320,11 @@ $("speakall").onclick=()=>{const on=get("autospeak")==="1";put("autospeak",on?""
 // Mic: pehle browser ki pehchaan (free), fail ho to Gemini
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let rec=null,recorder=null,useGemini=!SR,opening=false;
-const idle=()=>{$("mic").classList.remove("on");$("box").placeholder="Apna sawal likho"};
-const listening=t=>{$("mic").classList.add("on");$("box").placeholder=t};
+let recTimer=null,recSec=0,sendAfter=false;
+for(let i=0;i<36;i++){const b=document.createElement("i");b.style.animationDelay=(i%9*0.08)+"s";b.style.animationDuration=(0.45+(i%5)*0.12)+"s";$("wave").append(b)}
+const idle=()=>{$("mic").classList.remove("on");$("box").placeholder="Apna sawal likho";$("recbar").hidden=true;document.querySelector(".bar").hidden=false;clearInterval(recTimer);
+ if(sendAfter){sendAfter=false;if($("box").value.trim())setTimeout(()=>$("send").click(),350)}};
+const listening=t=>{$("mic").classList.add("on");$("box").placeholder=t;$("recbar").hidden=false;document.querySelector(".bar").hidden=true;recSec=0;$("rectime").textContent="0:00";clearInterval(recTimer);recTimer=setInterval(()=>{recSec++;$("rectime").textContent=Math.floor(recSec/60)+":"+String(recSec%60).padStart(2,"0")},1000)};
 const addText=t=>{$("box").value=t.trim();grow()};
 function browserMic(){
  const before=$("box").value,r=new SR();r.lang="hi-IN";r.interimResults=true;rec=r;
@@ -357,6 +368,9 @@ $("mic").onclick=()=>{
  if(recorder)return recorder.stop();
  useGemini?geminiMic():browserMic();
 };
+$("recstop").onclick=()=>{if(rec)rec.stop();else if(recorder)recorder.stop()};
+$("recsend").onclick=()=>{sendAfter=true;if(rec)rec.stop();else if(recorder)recorder.stop();else idle()};
+$("recdel").onclick=()=>{sendAfter=false;$("box").value="";grow();if(rec){rec.onend=()=>{rec=null;idle()};rec.abort()}else if(recorder){recorder.onstop=()=>{recorder=null;idle()};recorder.stop()}else idle()};
 draw();
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
