@@ -62,7 +62,7 @@ textarea{flex:1;min-width:0;resize:none;outline:0;max-height:150px;padding:8px 1
 #set input{width:100%;border:1px solid var(--l);border-radius:10px;padding:10px;margin:6px 0}
 #set section{border-bottom:1px solid var(--l);padding:12px 0}#set .note{color:var(--d);font-size:15px;margin:10px 0 0}
 #menu hr{border:0;border-top:1px solid var(--l);margin:12px 0}
-#authbar{display:flex;align-items:center;gap:8px;padding:0 4px 8px}
+#authbar{display:flex;align-items:center;gap:8px;padding:10px 4px;position:sticky;bottom:-14px;background:var(--s);border-top:1px solid var(--l);margin-top:12px}
 #avatar{width:36px;height:36px;border-radius:50%;background:var(--a);color:var(--on);display:inline-flex;align-items:center;justify-content:center;font-weight:700;flex:none}
 #authwho{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:15px;color:var(--d)}
 #authbar button{border:1px solid var(--l);border-radius:999px;padding:6px 14px;min-height:38px;background:var(--s);font-size:15px;flex:none}
@@ -81,7 +81,7 @@ textarea{flex:1;min-width:0;resize:none;outline:0;max-height:150px;padding:8px 1
 <main id="chat"></main>
 <div id="set" hidden></div>
 <div id="toast" role="status" hidden></div>
-<footer><div id="authbar"><span id="avatar" aria-hidden="true">?</span><span id="authwho">Login nahi hai</span><button id="glogin" aria-label="Gmail se login">✉ Gmail</button><button id="login">Email code</button></div><div class="bar">
+<footer><div class="bar">
 <button id="attach" aria-label="Attach photo or file"><svg viewBox="0 0 24 24"><path d="M20 11l-8.5 8.5a5 5 0 01-7-7L13 4a3.5 3.5 0 015 5l-8.5 8.5a2 2 0 01-3-3L14 8"/></svg></button><input id="file" type="file" accept="image/*,.pdf,.txt,.md" hidden>
 <textarea id="box" rows="1" placeholder="Type a message" aria-label="Message"></textarea>
 <button id="mic" aria-label="Speak to type"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 00-3 3v5a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3"/></svg></button>
@@ -107,7 +107,7 @@ textarea{flex:1;min-width:0;resize:none;outline:0;max-height:150px;padding:8px 1
 <hr>
 <button id="keys">Add API key</button><button id="theme">Light / Dark</button><button id="install">Install app</button>
 <a href="guide.html">Help</a><a href="privacy.html">Privacy and contact</a><hr><small>Past chats</small><div id="list"></div>
-</nav>
+<div id="authbar"><span id="avatar" aria-hidden="true">?</span><span id="authwho">Login nahi hai</span><button id="glogin" aria-label="Gmail se login">✉ Gmail</button><button id="login">Email code</button></div></nav>
 <script>
 const API="https://personal-ai-website.godanimeindian.workers.dev/api/chat";
 const G="reasoning_effort", R={reasoning_format:"parsed",[G]:"medium"};
