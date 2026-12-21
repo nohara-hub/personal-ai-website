@@ -23,7 +23,7 @@ function requestRaw(id, base, key, model, messages, think, signal) {
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: messages.filter(m => m.role === "system").map(m => m.content).join("\n") || "User ki bhasha mein jawab do." }] },
       contents: messages.filter(m => m.role !== "system").map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }, ...(m.file?.data ? [{ inlineData: { mimeType: m.file.mime, data: m.file.data } }] : [])] })),
-      generationConfig: { ...(think && { thinkingConfig: { includeThoughts: true } }) },
+      generationConfig: { ...(think && { thinkingConfig: { includeThoughts: true, thinkingLevel: "medium" } }) },
       safetySettings: ["HARM_CATEGORY_HARASSMENT","HARM_CATEGORY_HATE_SPEECH","HARM_CATEGORY_SEXUALLY_EXPLICIT","HARM_CATEGORY_DANGEROUS_CONTENT"].map(category => ({ category, threshold: "BLOCK_NONE" })),
     }),
   });
