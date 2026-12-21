@@ -2,7 +2,7 @@
 const ALLOWED = ["https://nohara-hub.github.io", "https://personal-ai-website.godanimeindian.workers.dev"];
 const hits = new Map();
 const PROVIDERS = [
-  ["gemini", "GEMINI_API_KEY", "", ["gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"]],
+  ["gemini", "GEMINI_API_KEY", "", ["gemini-2.5-flash", "gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"]],
   ["groq", "GROQ_API_KEY", "https://api.groq.com/openai/v1", ["qwen/qwen3.8-27b", "openai/gpt-oss-120b"]],
   ["mistral", "MISTRAL_API_KEY", "https://api.mistral.ai/v1", ["mistral-small-latest"]],
   ["openrouter", "OPENROUTER_API_KEY", "https://openrouter.ai/api/v1", ["openrouter/free"]],
