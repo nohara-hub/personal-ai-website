@@ -118,7 +118,7 @@ textarea{flex:1;min-width:0;resize:none;outline:0;max-height:150px;padding:8px 1
 <label class="plug"><input type="checkbox" id="plugweb"> Web search — internet se jawab</label>
 <textarea id="custom" rows="2" placeholder="Custom instruction: AI kaise jawab de"></textarea>
 <div id="memlist"></div>
-<details><summary>Connectors</summary><div id="conns"></div><small>Connect dabane par usi site par login hoga. Gmail login neeche hai.</small></details>
+<button id="openconn" style="width:100%;text-align:left">🔌 Connectors</button>
 <div id="authbar"><span id="avatar" aria-hidden="true">?</span><span id="authwho">Login nahi hai</span><button id="glogin" aria-label="Gmail se login">✉ Gmail</button><button id="login">Email code</button></div></nav>
 <script>
 const API="https://personal-ai-website.godanimeindian.workers.dev/api/chat";
@@ -134,7 +134,7 @@ const P = {
  siliconflow:{n:"SiliconFlow",u:"https://api.siliconflow.com/v1/chat/completions",k:"https://cloud.siliconflow.com/account/ak",m:["Qwen/Qwen3-8B"],x:{enable_thinking:true}},
  hf:{n:"HuggingFace (limited free)",u:"https://router.huggingface.co/v1/chat/completions",k:"https://huggingface.co/settings/tokens",m:["openai/gpt-oss-120b"]}
 };
-const SYSTEM="You are 'Mera AI Dost'. Always reply in the user's language and script. Talk like a friend, in simple everyday language, and keep answers short. Tumhare plugins: Memory (yaad rakho bolne se yaad), Web search (menu se on), Custom instruction, voice sunna, photo/file, login se chat save. User pooche to ye batao. Do not say things like 'As an AI', skip filler intros, and do not overuse emojis.";
+const SYSTEM="You are 'Mera AI Dost'. Always reply in the user's language and script. Talk like a friend, in simple everyday language, and keep answers short. Tumhare plugins: '+(JSON.parse(get('conns')||'[]').map(c=>c[0]).join(', ')||'koi custom nahi')+' custom connectors.  Memory (yaad rakho bolne se yaad), Web search (menu se on), Custom instruction, voice sunna, photo/file, login se chat save. User pooche to ye batao. Do not say things like 'As an AI', skip filler intros, and do not overuse emojis.";
 const $=id=>document.getElementById(id);
 const get=(k,d="")=>{try{return localStorage.getItem(k)??d}catch{return d}};
 const put=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}};
@@ -366,6 +366,13 @@ $("plugmem").checked=get("plugmem")!=="0";$("plugweb").checked=get("plugweb")===
 $("plugmem").onchange=e=>put("plugmem",e.target.checked?"1":"0");$("plugweb").onchange=e=>put("plugweb",e.target.checked?"1":"0");$("custom").oninput=e=>put("custom",e.target.value);memUI();
 $("agent").value=get("agent")||"";$("agent").onchange=e=>put("agent",e.target.value);
 $("conns").innerHTML=[["GitHub","https://github.com/login"],["Gmail","https://mail.google.com"],["Google Drive","https://drive.google.com"],["Google Calendar","https://calendar.google.com"],["Dropbox","https://www.dropbox.com/login"],["Notion","https://www.notion.so/login"]].map(([n,u])=>`<div class="plug"><span style="flex:1">${n}</span><a href="${u}" target="_blank" rel="noopener"><button>Connect</button></a></div>`).join("");
+$("openconn").onclick=()=>{$("connpanel").style.display="block"};
+$("closeconn").onclick=()=>{$("connpanel").style.display="none"};
+$("tools").innerHTML=[["Memory","yaad rakho bolne par yaad rakhta hai"],["Web search","menu se on karo, taaza jankari"],["Voice","suno aur bolo"],["Photo / File","photo bhejkar poochho"]].map(([n,d])=>`<div class="plug"><span style="flex:1"><b>${n}</b><br><small>${d}</small></span></div>`).join("");
+function showCustom(){const c=JSON.parse(get("conns")||"[]");$("customconns").innerHTML=c.map(([n,u],i)=>`<div class="plug"><span style="flex:1"><b>${n}</b><br><small>${u}</small></span><button data-del="${i}">Hatao</button></div>`).join("");
+document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{const c=JSON.parse(get("conns")||"[]");c.splice(+b.dataset.del,1);put("conns",JSON.stringify(c));showCustom()})}
+showCustom();
+$("addconn").onclick=()=>{const n=prompt("Connector ka naam");if(!n)return;const u=prompt("MCP URL dalo");if(!u)return;const c=JSON.parse(get("conns")||"[]");c.push([n,u]);put("conns",JSON.stringify(c));showCustom();alert("Jud gaya. AI ko iska naam pata chalega.")};
 const sendIcon=$("send").innerHTML;
 const grow=()=>{const b=$("box");b.style.height="auto";b.style.height=Math.min(b.scrollHeight,150)+"px";bar.classList.toggle("has",!!b.value.trim()||!!pendingFile)};
 function menu(o){$("menu").hidden=$("shade").hidden=!o;if(!o)return;
@@ -520,5 +527,11 @@ $("login").onclick=async()=>{
  sbUser=d;put("sbUser",JSON.stringify(d));authUI();notice("Login ho gaya");sbLoad();
 };
 </script>
+<div id="connpanel" style="display:none;position:fixed;inset:0;background:var(--bg,#111);z-index:50;overflow:auto;padding:16px">
+<button id="closeconn">← Wapas</button><h3>Connectors / Plugins</h3>
+<small>Tools</small><div id="tools"></div>
+<small>Connect karo</small><div id="conns"></div>
+<button id="addconn" style="width:100%">＋ Custom connector</button><div id="customconns"></div>
+<small>Custom connector mein naam aur MCP URL dalo, jaise Polyfork: https://polyfork.dev/mcp</small></div>
 </body>
 </html>
