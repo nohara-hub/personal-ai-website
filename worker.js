@@ -91,12 +91,14 @@ export default {
     const url0 = new URL(req.url), path = url0.pathname;
     if (path === "/api/github/login") {
       if (!env.GITHUB_CLIENT_ID) return new Response("GitHub app abhi nahi bana. Owner ko GitHub OAuth app banana hoga.", {status:503});
-      const u = "https://github.com/login/oauth/authorize?client_id=" + env.GITHUB_CLIENT_ID + "&scope=repo%20read:user&redirect_uri=" + encodeURIComponent(url0.origin + "/api/github/callback");
-      return Response.redirect(u, 302);
+      const state = crypto.randomUUID();
+      const u = "https://github.com/login/oauth/authorize?state=" + state + "&client_id=" + env.GITHUB_CLIENT_ID + "&scope=repo%20read:user&redirect_uri=" + encodeURIComponent(url0.origin + "/api/github/callback");
+      return new Response(null, { status: 302, headers: { Location: u, "Set-Cookie": `ghstate=${state}; HttpOnly; Secure; SameSite=Lax; Path=/api/github; Max-Age=600` } });
     }
     if (path === "/api/github/callback") {
       const code = url0.searchParams.get("code");
-      if (!code || !env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) return Response.redirect(url0.origin + "/#gherror=1", 302);
+      const state = url0.searchParams.get("state");
+      if (!state || !(req.headers.get("Cookie") || "").includes("ghstate=" + state) || !code || !env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) return Response.redirect(url0.origin + "/#gherror=1", 302);
       const r = await fetch("https://github.com/login/oauth/access_token", {method:"POST", headers:{"Content-Type":"application/json",Accept:"application/json"}, body:JSON.stringify({client_id:env.GITHUB_CLIENT_ID, client_secret:env.GITHUB_CLIENT_SECRET, code})});
       const d = await r.json().catch(()=>({}));
       return Response.redirect(url0.origin + "/#" + (d.access_token ? "ghtoken=" + encodeURIComponent(d.access_token) : "gherror=1"), 302);
@@ -118,11 +120,19 @@ export default {
     if (list.length >= max || (path !== "/api/tts" && env.LIMIT && !(await env.LIMIT.limit({ key: bucket })).success)) return fail("Bahut tez bhej rahe ho, 1 minute ruko.", 429);
     if (Number(req.headers.get("Content-Length") || 0) > 7500000) return fail("Bahut bada data", 413);
 
+    // Poori site ka daily cap: KV binding USAGE ho tabhi (approximate)
+    if (env.USAGE) {
+      const day = "d:" + new Date().toISOString().slice(0, 10), n = Number(await env.USAGE.get(day)) || 0;
+      if (n >= Number(env.DAILY_LIMIT || 1000)) return fail("Aaj ki free limit khatam. Kal try karo.", 429);
+      const who = day + ":" + ip, mine = Number(await env.USAGE.get(who)) || 0;
+      if (mine >= Number(env.USER_DAILY_LIMIT || 200)) return fail("Tumhari aaj ki limit khatam. Kal try karo.", 429);
+      ctx.waitUntil(Promise.all([[day, n], [who, mine]].map(([k, v]) => env.USAGE.put(k, String(v + 1), { expirationTtl: 172800 }))).catch(() => {}));
+    }
     if (path === "/api/mcp") {
       try {
-        const { url } = await req.json();
+        const { url, tool, args } = await req.json();
         if (new URL(url).protocol !== "https:") return fail("Sirf https URL", 400);
-        return Response.json({ tools: await mcpTools(url) }, { headers: h });
+        return Response.json(await mcp(url, tool, args), { headers: h });
       } catch (e) { return fail(String(e.message || "MCP error").slice(0, 200), 502); }
     }
     if (path === "/api/tts") {
@@ -238,7 +248,7 @@ function pcmToWav(pcm, rate) {
   return buf;
 }
 
-async function mcpTools(url) {
+async function mcp(url, tool, args) {
   let session;
   const signal = AbortSignal.timeout(10000);
   const rpc = async (method, params, id) => {
@@ -257,5 +267,6 @@ async function mcpTools(url) {
   };
   await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "mera-ai-dost", version: "1" } }, 1);
   await rpc("notifications/initialized");
-  return (await rpc("tools/list", {}, 2)).tools.slice(0, 40).map(t => String(t.name).slice(0, 60));
+  if (tool) return { result: JSON.stringify(await rpc("tools/call", { name: String(tool), arguments: args || {} }, 2)).slice(0, 8000) };
+  return { tools: (await rpc("tools/list", {}, 2)).tools.slice(0, 40).map(t => (String(t.name) + "(" + Object.keys(t.inputSchema?.properties || {}).join(",") + ")").slice(0, 200)) };
 }
