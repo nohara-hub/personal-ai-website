@@ -3,10 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.mistral.ai https://api.cerebras.ai https://router.huggingface.co https://api.z.ai https://models.github.ai https://api.siliconflow.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; worker-src 'self'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self' https://api.z.ai https://api.siliconflow.com https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.mistral.ai https://api.cerebras.ai https://router.huggingface.co">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#171a2b">
 <title>Mera AI Dost</title>
-<link rel="manifest" href="manifest.json">
-<meta name="mobile-web-app-capable" content="yes">
 <style>
 :root{color-scheme:dark;--bg:#171a2b;--card:#232842;--me:#f2b134;--tx:#f4f3fa;--dim:#aeb1cb}
 *{box-sizing:border-box}
@@ -26,6 +25,8 @@ button:disabled{opacity:.5}
 #set section{border-bottom:1px solid #3b4166;padding:12px 0}
 #set a{color:var(--me)}
 .row{display:flex;gap:8px;margin-top:8px}
+details{color:var(--dim);font-size:16px;margin-bottom:8px}
+#ad{text-align:center}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -35,6 +36,8 @@ button:disabled{opacity:.5}
   <button id="gear">🔑 Key</button>
   <button id="clear" aria-label="Chat mitao">🗑️</button>
 </header>
+<!-- AD SLOT: AdSense approve hone ke baad yahan ad code (README dekho) -->
+<div id="ad" hidden></div>
 <main id="chat"></main>
 <div id="set" hidden></div>
 <footer>
@@ -42,23 +45,35 @@ button:disabled{opacity:.5}
   <button id="send" class="main">Bhejo</button>
 </footer>
 <script>
+// x = thinking maangne ke extra settings
+const G="reasoning_effort", R={reasoning_format:"parsed",[G]:"medium"};
 const P = {
  gemini:{n:"Gemini",u:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",k:"https://aistudio.google.com/apikey",
-  m:["gemini-flash-latest","gemini-3.8-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite"]},
- groq:{n:"Groq",u:"https://api.groq.com/openai/v1/chat/completions",k:"https://console.groq.com/keys",m:["qwen/qwen3.8-27b","openai/gpt-oss-120b","openai/gpt-oss-20b"]},
- mistral:{n:"Mistral",u:"https://api.mistral.ai/v1/chat/completions",k:"https://console.mistral.ai/api-keys",m:["mistral-small-latest"]},
- openrouter:{n:"OpenRouter",u:"https://openrouter.ai/api/v1/chat/completions",k:"https://openrouter.ai/keys",m:["openrouter/free"]},
- cerebras:{n:"Cerebras (trial)",u:"https://api.cerebras.ai/v1/chat/completions",k:"https://cloud.cerebras.ai",m:["gpt-oss-120b"]},
- zai:{n:"GLM (Z.ai free)",u:"https://api.z.ai/api/paas/v4/chat/completions",k:"https://z.ai/manage-apikey/apikey-list",m:["glm-4.7-flash","glm-4.5-flash"]},
- github:{n:"GitHub Models (free)",u:"https://models.github.ai/inference/chat/completions",k:"https://github.com/settings/tokens",m:["openai/gpt-4o-mini","openai/gpt-oss-120b"]},
- silicon:{n:"SiliconFlow (free)",u:"https://api.siliconflow.com/v1/chat/completions",k:"https://cloud.siliconflow.com",m:["Qwen/Qwen3-8B","deepseek-ai/DeepSeek-R1"]},
+  m:["gemini-flash-latest","gemini-3.8-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite"],x:{extra_body:{google:{thinking_config:{include_thoughts:true}}}}},
+ groq:{n:"Groq",u:"https://api.groq.com/openai/v1/chat/completions",k:"https://console.groq.com/keys",m:["qwen/qwen3.8-27b","openai/gpt-oss-120b","openai/gpt-oss-20b"],x:m=>m.startsWith("qwen")?R:{[G]:"medium"}},
+ mistral:{n:"Mistral",u:"https://api.mistral.ai/v1/chat/completions",k:"https://console.mistral.ai/api-keys",m:["mistral-small-latest"],x:{[G]:"high"}},
+ openrouter:{n:"OpenRouter",u:"https://openrouter.ai/api/v1/chat/completions",k:"https://openrouter.ai/keys",m:["openrouter/free"],x:{reasoning:{enabled:true}}},
+ cerebras:{n:"Cerebras (trial)",u:"https://api.cerebras.ai/v1/chat/completions",k:"https://cloud.cerebras.ai",m:["qwen-3.8-27b","gpt-oss-120b"],x:R},
+ zai:{n:"GLM Z.ai",u:"https://api.z.ai/api/paas/v4/chat/completions",k:"https://z.ai/manage-apikey/apikey-list",m:["glm-4.7-flash","glm-4.5-flash"],x:{thinking:{type:"enabled"}}},
+ siliconflow:{n:"SiliconFlow",u:"https://api.siliconflow.com/v1/chat/completions",k:"https://cloud.siliconflow.com/account/ak",m:["Qwen/Qwen3-8B"],x:{enable_thinking:true}},
  hf:{n:"HuggingFace (kam free)",u:"https://router.huggingface.co/v1/chat/completions",k:"https://huggingface.co/settings/tokens",m:["openai/gpt-oss-120b"]}
 };
+// jawab aur thinking alag karo
+function split(msg){
+  let think = msg.reasoning || msg.reasoning_content || "", text = "";
+  const c = msg.content;
+  if (Array.isArray(c)) for (const p of c){
+    if (p.type==="thinking") think += [].concat(p.thinking).map(t=>t.text ?? t).join("");
+    else text += p.text || "";
+  } else text = c || "";
+  text = text.replace(/<(think|thought)>([\s\S]*?)<\/\1>/g,(_,a,t)=>{ think += t; return "" }).trim();
+  return {text,think:String(think).trim()};
+}
 const $ = id => document.getElementById(id);
 const get = (k,d="") => { try { return localStorage.getItem(k) ?? d } catch { return d } };
 const put = (k,v) => { try { v ? localStorage.setItem(k,v) : localStorage.removeItem(k) } catch { note("⚠️ Phone mein save nahi ho raha. Incognito band karo.") } };
 let hist = [];
-try { hist = JSON.parse(get("chat","[]")) } catch {}
+try { const h = JSON.parse(get("chat","[]")); if (Array.isArray(h)) hist = h } catch {}
 
 function add(text,cls){
   const d = document.createElement("div");
@@ -72,23 +87,26 @@ const why = s => ({400:"Request ya key galat hai",401:"Key galat hai",402:"Free 
 
 async function ask(id,msgs){
   const p = P[id]; let last;
-  for (const model of p.m){ if(window._wait) window._wait.textContent="⏳ "+p.n+" · "+model+" soch raha hai…";
+  for (const model of p.m){
     let r;
+    const call = extra => fetch(p.u,{method:"POST",signal:AbortSignal.timeout(90000),
+      headers:{"Content-Type":"application/json",Authorization:"Bearer "+get("key_"+id)},
+      body:JSON.stringify({model,messages:msgs,...extra})});
     try {
-      r = await fetch(p.u,{method:"POST",signal:AbortSignal.timeout(60000),
-        headers:{"Content-Type":"application/json",Authorization:"Bearer "+get("key_"+id)},
-        body:JSON.stringify({model,messages:msgs})});
+      const extra = typeof p.x==="function" ? p.x(model) : p.x;
+      r = await call(extra);
+      if (extra && (r.status===400 || r.status===422)) r = await call(); // thinking setting mana ho to bina uske
     } catch(e) {
       throw Error(e.name==="TimeoutError" ? "Jawab aane mein bahut der hui" : "Connect nahi hua (internet band hai ya browser ne roka / CORS)");
     }
     if (r.ok){
-      const msg = (await r.json().catch(()=>null))?.choices?.[0]?.message; const text = msg?.content; const think = msg?.reasoning_content || msg?.reasoning || "";
-      if (text) return {text,model,think};
+      const a = split((await r.json().catch(()=>null))?.choices?.[0]?.message || {});
+      if (a.text) return {...a,model};
       last = "Khaali jawab aaya";
       continue;
     }
     last = why(r.status) + " (code " + r.status + ")";
-    if (![404,429,500,502,503].includes(r.status)) break;
+    if ([401,402,413].includes(r.status)) break;
   }
   throw Error(last);
 }
@@ -100,23 +118,30 @@ async function send(){
   const order = [first,...Object.keys(P).filter(i=>i!==first)].filter(i=>get("key_"+i));
   if (!order.length){ note("Pehle 🔑 Key dabao aur koi ek key daalo."); return }
   $("box").value = "";
-  add(q,"user");
+  const mine = add(q,"user");
   $("send").disabled = $("clear").disabled = true;
-  const wait = note("⏳ Soch raha hai…"); window._wait=wait;
+  const wait = note("Soch raha hoon…");
   const msgs = [{role:"system",content:"User ki bhasha aur lipi mein hi jawab do: Hindi mein Hindi, Hinglish mein Hinglish."},
     ...hist.slice(-20),{role:"user",content:q}];
   let ok = false;
   for (const id of order){
     try {
       const a = await ask(id,msgs);
-      if (a.think) add("🧠 Thinking:\n"+a.think,"ai"); add(a.text,"ai"); note("— " + P[id].n + " · " + a.model);
+      if (a.think){
+        const d = document.createElement("details"); d.open = true;
+        d.innerHTML = "<summary>🧠 Soch (thinking)</summary><div></div>";
+        d.lastChild.textContent = a.think;
+        add("","ai").append(d);
+        $("chat").lastChild.append(a.text);
+      } else add(a.text,"ai");
+      note("— " + P[id].n + " · " + a.model);
       hist.push({role:"user",content:q},{role:"assistant",content:a.text});
       hist = hist.slice(-40); put("chat",JSON.stringify(hist));
       ok = true; break;
     } catch(e) { note("⚠️ " + P[id].n + ": " + e.message) }
   }
   wait.remove();
-  if (!ok){ note("Koi AI jawab nahi de paya. Sawal wapas box mein hai."); $("box").value = q }
+  if (!ok){ note("Koi AI jawab nahi de paya. Sawal wapas box mein hai."); $("box").value = q; mine.remove() }
   $("send").disabled = $("clear").disabled = false;
 }
 
@@ -128,10 +153,13 @@ for (const [id,p] of Object.entries(P)){
   <div class="row"><button class="main">Save karo</button><button>Key hatao</button></div>`;
   const inp = s.querySelector("input"), st = s.querySelector("span"), [save,del] = s.querySelectorAll("button");
   const show = () => st.textContent = get("key_"+id) ? "✅ key lagi hai" : "❌ key nahi";
-  save.onclick = () => { if (inp.value.trim()) put("key_"+id,inp.value.trim()); inp.value = ""; show() };
-  del.onclick = () => { put("key_"+id,""); show() };
+  const keep = () => { if (inp.value.trim()){ put("key_"+id,inp.value.trim()); navigator.storage?.persist?.(); show() } };
+  inp.oninput = keep; // paste karte hi save
+  save.onclick = () => { keep(); inp.value = "" };
+  del.onclick = () => { inp.value = ""; put("key_"+id,""); show() };
   show(); $("set").append(s);
 }
+$("set").insertAdjacentHTML("beforeend","<section><b>Privacy</b><br>Key aur chat is phone mein save hoti hai. Sawal aur chat seedha chuni hui AI company ko jaate hain; fail hone par doosri key wali company ko. Humara koi server nahi.</section>");
 $("pick").value = P[get("pick")] ? get("pick") : "gemini";
 $("pick").onchange = () => put("pick",$("pick").value);
 $("gear").onclick = () => {
@@ -143,8 +171,7 @@ $("clear").onclick = () => { if (confirm("Poori chat mita dein?")){ hist = []; p
 $("send").onclick = send;
 for (const m of hist) add(m.content, m.role==="user" ? "user" : "ai");
 if (!hist.length) note("Namaste! 🔑 Key dabao, ek key daalo, phir baat shuru karo.");
-if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(()=>{});
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
-<!-- Ad slot: AdSense approve hone par yahan ad code lagega -->
 </body>
 </html>
