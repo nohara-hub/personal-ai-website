@@ -90,16 +90,16 @@ export default {
   async fetch(req, env, ctx) {
     const url0 = new URL(req.url), path = url0.pathname;
     if (path === "/api/github/login") {
-      if (!env.GITHUB_CLIENT_ID) return new Response("GitHub app abhi nahi bana. Owner ko GitHub OAuth app banana hoga.", {status:503});
+      if (!(env.GITHUB_CLIENT_ID||"Ov23lijpXWDWAoNapwnJ")) return new Response("GitHub app abhi nahi bana. Owner ko GitHub OAuth app banana hoga.", {status:503});
       const state = crypto.randomUUID();
-      const u = "https://github.com/login/oauth/authorize?state=" + state + "&client_id=" + env.GITHUB_CLIENT_ID + "&scope=repo%20read:user&redirect_uri=" + encodeURIComponent(url0.origin + "/api/github/callback");
+      const u = "https://github.com/login/oauth/authorize?state=" + state + "&client_id=" + (env.GITHUB_CLIENT_ID||"Ov23lijpXWDWAoNapwnJ") + "&scope=repo%20read:user&redirect_uri=" + encodeURIComponent(url0.origin + "/api/github/callback");
       return new Response(null, { status: 302, headers: { Location: u, "Set-Cookie": `ghstate=${state}; HttpOnly; Secure; SameSite=Lax; Path=/api/github; Max-Age=600` } });
     }
     if (path === "/api/github/callback") {
       const code = url0.searchParams.get("code");
       const state = url0.searchParams.get("state");
-      if (!state || !(req.headers.get("Cookie") || "").includes("ghstate=" + state) || !code || !env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) return Response.redirect(url0.origin + "/#gherror=1", 302);
-      const r = await fetch("https://github.com/login/oauth/access_token", {method:"POST", headers:{"Content-Type":"application/json",Accept:"application/json"}, body:JSON.stringify({client_id:env.GITHUB_CLIENT_ID, client_secret:env.GITHUB_CLIENT_SECRET, code})});
+      if (!state || !(req.headers.get("Cookie") || "").includes("ghstate=" + state) || !code || !(env.GITHUB_CLIENT_ID||"Ov23lijpXWDWAoNapwnJ") || !env.GITHUB_CLIENT_SECRET) return Response.redirect(url0.origin + "/#gherror=1", 302);
+      const r = await fetch("https://github.com/login/oauth/access_token", {method:"POST", headers:{"Content-Type":"application/json",Accept:"application/json"}, body:JSON.stringify({client_id:(env.GITHUB_CLIENT_ID||"Ov23lijpXWDWAoNapwnJ"), client_secret:env.GITHUB_CLIENT_SECRET, code})});
       const d = await r.json().catch(()=>({}));
       return Response.redirect(url0.origin + "/#" + (d.access_token ? "ghtoken=" + encodeURIComponent(d.access_token) : "gherror=1"), 302);
     }
