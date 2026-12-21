@@ -1,0 +1,10 @@
+.git
+.assetsignore
+.gitignore
+.env*
+worker.js
+wrangler.jsonc
+README.md
+server.py
+run.sh
+*.service

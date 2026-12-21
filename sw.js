@@ -1,12 +1,12 @@
-// Sirf apni files cache hoti hain. AI wali requests ko haath nahi lagate.
-const C = "dost-v2", F = ["./","index.html","manifest.json","icon-192.png","icon-512.png"];
-self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(F))) });
-self.addEventListener("activate", e => e.waitUntil(clients.claim()));
+// Sirf apni files cache. AI requests (POST / doosra origin) ko haath nahi lagate.
+const C = "dost-v3", F = ["./", "manifest.json", "icon-192.png", "icon-512.png", "guide.html", "privacy.html"];
+self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => Promise.allSettled(F.map(f => c.add(f))))) });
+self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== C).map(n => caches.delete(n)))).then(() => clients.claim())));
 self.addEventListener("fetch", e => {
   const q = e.request;
   if (q.method !== "GET" || new URL(q.url).origin !== location.origin) return;
   e.respondWith(fetch(q).then(r => {
-    if (r.ok){ const copy = r.clone(); caches.open(C).then(c => c.put(q, copy)) }
+    if (r.ok) { const copy = r.clone(); caches.open(C).then(c => c.put(q, copy)) }
     return r;
-  }).catch(() => caches.match(q, {ignoreSearch:true})));
+  }).catch(() => caches.match(q, { ignoreSearch: true })));
 });
