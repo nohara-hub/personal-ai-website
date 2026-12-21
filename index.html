@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; worker-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://personal-ai-website.godanimeindian.workers.dev https://api.z.ai https://api.siliconflow.com https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.mistral.ai https://api.cerebras.ai https://router.huggingface.co">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; worker-src 'self' blob:; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://cdn.jsdelivr.net blob: 'wasm-unsafe-eval'; connect-src 'self' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://personal-ai-website.godanimeindian.workers.dev https://api.z.ai https://api.siliconflow.com https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.mistral.ai https://api.cerebras.ai https://router.huggingface.co">
+<script type="importmap">{"imports":{"onnxruntime-web/wasm":"https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/esm/ort.wasm.min.js"}}</script>
 <title>Mera AI Dost — Hindi aur Hinglish AI chat</title>
 <meta name="description" content="Hindi ya Hinglish mein sawal poocho. Free AI chat, phone mein install kar sakte ho.">
 <meta property="og:title" content="Mera AI Dost"><meta property="og:description" content="Hindi aur Hinglish mein free AI chat">
@@ -71,7 +72,8 @@ textarea{flex:1;min-width:0;resize:none;outline:0;max-height:150px;padding:8px 1
 <option value="gemini">Gemini awaaz</option>
 <option value="edge-swara">Swara (ladki, Hindi)</option>
 <option value="edge-madhur">Madhur (ladka, Hindi)</option>
-<option value="kokoro">Kokoro (open source, phone par)</option>
+<option value="piper">Priyamvada (Hindi, phone par, 64MB)</option>
+<option value="kokoro">Kokoro (sirf English)</option>
 <option value="mobile">Mobile ki awaaz</option>
 </select></label><button id="theme">Light / Dark</button><button id="install">App install karo</button>
 <a href="guide.html">Madad</a><a href="privacy.html">Privacy aur Contact</a><hr><small>Purani chats</small><div id="list"></div>
@@ -105,31 +107,78 @@ const inline=s=>s.split(/(`[^`\n]+`)/).map((p,i)=>i%2?`<code>${p.slice(1,-1)}</c
  .replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/\[([^\]]+)\]\((https?:[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>')).join("");
 const md=s=>esc(s).split("```").map((p,i)=>i%2?`<pre><code>${p.replace(/^[\w+-]*\n/,"")}</code></pre>`:
  p.split(/\n{2,}/).filter(x=>x.trim()).map(b=>"<p>"+inline(b.replace(/^[*-] /gm,"• ")).replace(/^#{1,6} (.+)$/gm,"<b>$1</b>")+"</p>").join("")).join("");
-let curAudio=null,kokoro=null;
-async function playBlob(blob,btn){curAudio=new Audio(URL.createObjectURL(blob));curAudio.onended=()=>{curAudio=null;if(btn)btn.textContent="🔊 Suno"};await curAudio.play();if(btn)btn.textContent="⏹ Roko"}
-async function speak(text,btn){
- const clean=text.replace(/[*#`>]/g,"").slice(0,1200);
- if(curAudio){curAudio.pause();curAudio=null;if(btn)btn.textContent="🔊 Suno";return}
- if(speechSynthesis.speaking){speechSynthesis.cancel();if(btn)btn.textContent="🔊 Suno";return}
- if(btn)btn.textContent="⏳";
- const eng=get("voice","gemini");
- try{
-  if(eng==="kokoro"){
-   if(!kokoro){if(btn)btn.textContent="⏳ Kokoro load ho raha hai…";const m=await import("https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm");kokoro=await m.KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX",{dtype:"q8",device:"wasm"});}
-   const audio=await kokoro.generate(clean,{voice:/[\u0900-\u097F]/.test(clean)?"hf_alpha":"af_heart"});
-   await playBlob(audio.toBlob(),btn);return;
-  }
-  if(eng!=="mobile"){
-   const r=await fetch(API.replace("/api/chat","/api/tts"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:clean,engine:eng})});
-   if(!r.ok)throw 0;
-   await playBlob(await r.blob(),btn);return;
-  }
- }catch(e){}
- const u=new SpeechSynthesisUtterance(clean);u.lang=/[\u0900-\u097F]/.test(clean)?"hi-IN":"en-IN";
- u.onend=()=>{if(btn)btn.textContent="🔊 Suno"};
- speechSynthesis.cancel();speechSynthesis.speak(u);if(btn)btn.textContent="⏹ Roko";
+// ===== Awaaz =====
+const player=new Audio(),NAMES={gemini:"Gemini","edge-swara":"Swara","edge-madhur":"Madhur",piper:"Priyamvada",kokoro:"Kokoro",mobile:"Mobile"};
+let job=0,spkBtn=null,geminiRest=0,piper=null,kokoro=null;
+function stopSpeak(){job++;player.pause();window.speechSynthesis?.cancel();if(spkBtn)spkBtn.textContent="🔊 Suno";spkBtn=null}
+const plain=s=>s.replace(/```[\s\S]*?```/g," code screen par hai. ").replace(/\[([^\]]+)\]\([^)]+\)/g,"$1").replace(/https?:\/\/\S+/g,"").replace(/[*#`>_|]/g,"").trim().slice(0,5000);
+function pieces(s,n){
+ const out=[];let c="";
+ for(const p of s.match(/[^.!?।\n]+[.!?।\n]*|[.!?।\n]+/g)||[]){
+  if(c&&(c+p).length>n){out.push(c);c=""}
+  c+=p;while(c.length>n){const i=c.lastIndexOf(" ",n),k=i>0?i:n;out.push(c.slice(0,k));c=c.slice(k)}
+ }
+ out.push(c);return out.filter(x=>x.trim());
 }
-function speakBtn(text){const b=el("button","copy","🔊 Suno");b.onclick=()=>speak(text,b);return b}
+const playBlob=blob=>new Promise((ok,no)=>{
+ const url=URL.createObjectURL(blob),end=f=>{player.onended=player.onpause=player.onerror=null;URL.revokeObjectURL(url);f()};
+ player.src=url;player.onended=player.onpause=()=>end(ok);player.onerror=()=>end(()=>no(Error("audio")));
+ player.play().catch(e=>end(()=>no(e)));
+});
+async function mobileSay(text,my){
+ if(!window.speechSynthesis)throw Error("no speech");
+ const lang=/[\u0900-\u097F]/.test(text)?"hi-IN":"en-IN";
+ for(const part of pieces(text,180)){
+  if(my!==job)return;
+  await new Promise((ok,no)=>{const u=new SpeechSynthesisUtterance(part);u.lang=lang;
+   const v=speechSynthesis.getVoices().filter(v=>v.lang.replace("_","-")===lang);u.voice=v.find(v=>/google/i.test(v.name))||v[0]||null;
+   u.onend=ok;u.onerror=e=>my!==job?ok():no(Error(e.error));speechSynthesis.speak(u)});
+ }
+}
+async function piperBlob(text,btn){
+ if(!piper){
+  if(get("piperOk")!=="1"){if(!confirm("Hindi awaaz pehli baar lagbhag 64MB+ download karegi. Karein?"))throw Error("mana kiya");put("piperOk","1")}
+  const tts=await import("https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.5/dist/piper-tts-web.js");
+  const id="hi_IN-priyamvada-medium";
+  tts.PATH_MAP[id]="../../../../rhasspy/piper-voices/resolve/main/hi/hi_IN/priyamvada/medium/"+id+".onnx";
+  try{piper=await tts.TtsSession.create({voiceId:id,progress:p=>{if(spkBtn===btn&&p.total)btn.textContent="⏳ Download "+Math.round(p.loaded*100/p.total)+"%"}})}
+  catch(e){tts.TtsSession._instance=null;throw e}
+ }
+ return piper.predict(text);
+}
+async function synth(engine,text,btn){
+ if(engine==="piper")return piperBlob(text,btn);
+ if(engine==="kokoro"){
+  if(!kokoro){const m=await import("https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm");kokoro=await m.KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX",{dtype:"q8",device:"wasm"})}
+  return (await kokoro.generate(text,{voice:"af_heart"})).toBlob();
+ }
+ const r=await fetch(API.replace("/api/chat","/api/tts"),{method:"POST",signal:AbortSignal.timeout(40000),headers:{"Content-Type":"application/json"},body:JSON.stringify({text,engine})});
+ if(!r.ok){if(engine==="gemini"&&r.status===429)geminiRest=Date.now()+600000;throw Error("tts "+r.status)}
+ return r.blob();
+}
+async function speak(text,btn){
+ if(btn&&btn===spkBtn)return stopSpeak();
+ stopSpeak();const my=job;spkBtn=btn;
+ const clean=plain(text),pick=get("voice","gemini"),hindi=/[\u0900-\u097F]/.test(clean);
+ let chain=pick==="gemini"?["gemini","edge-swara","mobile"]:pick==="kokoro"?[hindi?"piper":"kokoro","mobile"]:[pick,"mobile"];
+ chain=[...new Set(chain)].filter(e=>e!=="gemini"||Date.now()>geminiRest);
+ const list=pieces(clean,chain[0]==="gemini"?1200:chain[0]==="kokoro"?300:500);
+ btn.textContent="⏳ Awaaz ban rahi hai";
+ let e=0;
+ for(let i=0;i<list.length&&my===job;){
+  const engine=chain[e],label="⏹ Roko ("+NAMES[engine]+")";
+  try{
+   if(engine==="mobile"){btn.textContent=label;await mobileSay(list[i],my)}
+   else{const blob=await synth(engine,list[i].slice(0,1200),btn);if(my!==job)return;btn.textContent=label;await playBlob(blob)}
+   i++;
+  }catch(err){
+   if(my!==job)return;
+   if(++e>=chain.length){stopSpeak();btn.textContent="🔇 Awaaz nahi chali, phir dabao";return}
+  }
+ }
+ if(my===job)stopSpeak();
+}
+function speakBtn(text){const b=el("button","copy say","🔊 Suno");b.onclick=()=>speak(text,b);return b}
 function copyBtn(text){const b=el("button","copy","Copy");b.onclick=()=>navigator.clipboard.writeText(text).then(()=>b.textContent="Copy ho gaya");return b}
 function paint(box,t,a,done){
  a=a.replace(/<(think|thought)>([\s\S]*?)(<\/\1>|$)/g,(_,x,s)=>{t+=s;return""});
@@ -158,7 +207,7 @@ function save(){
  chats=[{id:cur,title:hist[0].content.slice(0,40),hist},...chats.filter(c=>c.id!==cur)].slice(0,30);
  put("chats",JSON.stringify(chats));put("chat",JSON.stringify(hist));put("curId",cur);
 }
-function openChat(c){stop?.abort();cur=c?.id||"";hist=c?[...c.hist]:[];put("curId",cur);put("chat",hist.length?JSON.stringify(hist):"");menu(false);view(false);draw()}
+function openChat(c){stopSpeak();stop?.abort();cur=c?.id||"";hist=c?[...c.hist]:[];put("curId",cur);put("chat",hist.length?JSON.stringify(hist):"");menu(false);view(false);draw()}
 
 const why=s=>({400:"Request ya key galat hai",401:"Key galat hai",402:"Free credit khatam",403:"Permission nahi hai",404:"Model nahi mila",413:"Chat lambi hai, nayi chat shuru karo",429:"Limit khatam, thodi der baad try karo"}[s]||"AI server mein dikkat")+" ("+s+")";
 async function stream(r,on){
@@ -187,6 +236,7 @@ function chunk(j){
 }
 async function send(){
  if(stop)return stop.abort();
+ stopSpeak();
  const q=$("box").value.trim();if(!q&&!pendingFile)return;
  view(false);if(!hist.length)$("chat").textContent="";
  $("box").value="";grow();
@@ -213,14 +263,14 @@ async function send(){
    error="Connect nahi hua. Internet ya provider ki rok (CORS) check karo.";if(t||a)break;
   }
  }
- pendingFile=null;$("attach").textContent="📎";$("file").value="";stop=null;$("send").innerHTML=sendIcon;$("send").ariaLabel="Bhejo";
+ const sent=pendingFile;pendingFile=null;$("attach").textContent="📎";$("file").value="";stop=null;$("send").innerHTML=sendIcon;$("send").ariaLabel="Bhejo";
  if(!box.isConnected)return; // beech mein doosri chat khol li
  const shown=a?paint(box,t,a,true):"";
  if(shown){
   box.append(el("small","",label+(t||/<th/.test(a)?"":" · is baar thinking nahi aayi")));
   if(error&&!ctl.signal.aborted)box.append(el("small","err",error));
-  if(get("autospeak")==="1")speak(shown);
-  hist.push({role:"user",content:q+(pendingFile?" [file: "+pendingFile.name+"]":"")},{role:"assistant",content:shown,think:t.slice(0,3000)});hist=hist.slice(-40);save();
+  if(get("autospeak")==="1")box.querySelector(".say").click();
+  hist.push({role:"user",content:q+(sent?" [file: "+sent.name+"]":"")},{role:"assistant",content:shown,think:t.slice(0,3000)});hist=hist.slice(-40);save();
  }else{box.className="err";box.textContent=ctl.signal.aborted?"Rok diya.":error||"Jawab nahi aaya.";$("box").value=q;grow()}
 }
 const sendIcon=$("send").innerHTML;
@@ -258,31 +308,54 @@ $("file").onchange=()=>{const f=$("file").files[0];if(!f)return;
  if(f.size>4000000){alert("File 4MB se chhoti rakho");return}
  const rd=new FileReader();rd.onload=()=>{pendingFile={name:f.name,mime:f.type||"text/plain",data:String(rd.result).split(",")[1]};$("attach").textContent="📎✓";$("box").placeholder="File lag gayi: "+f.name};rd.readAsDataURL(f);};
 $("speakall").textContent=get("autospeak")==="1"?"🔊":"🔇";
-$("speakall").onclick=()=>{const on=get("autospeak")==="1";put("autospeak",on?"":"1");$("speakall").textContent=on?"🔇":"🔊";if(on){speechSynthesis.cancel();if(curAudio)curAudio.pause()}};
-let recorder=null,chunks=[];
-$("mic").onclick=async()=>{
- if(recorder&&recorder.state==="recording"){recorder.stop();return}
+$("speakall").onclick=()=>{const on=get("autospeak")==="1";put("autospeak",on?"":"1");$("speakall").textContent=on?"🔇":"🔊";if(on)stopSpeak()};
+// Mic: pehle browser ki pehchaan (free), fail ho to Gemini
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,recorder=null,useGemini=!SR,opening=false;
+const idle=()=>{$("mic").classList.remove("on");$("box").placeholder="Apna sawal likho"};
+const listening=t=>{$("mic").classList.add("on");$("box").placeholder=t};
+const addText=t=>{$("box").value=t.trim();grow()};
+function browserMic(){
+ const before=$("box").value,r=new SR();r.lang="hi-IN";r.interimResults=true;rec=r;
+ r.onresult=e=>addText(before+" "+[...e.results].map(x=>x[0].transcript).join(""));
+ r.onerror=e=>{r.failed=e.error};
+ r.onend=()=>{rec=null;idle();const f=r.failed;
+  if(!f||f==="aborted")return;
+  if(f==="not-allowed")alert("Mic ki permission do, phir bolo.");
+  else if(f==="no-speech")$("box").placeholder="Kuch sunai nahi diya, phir dabao";
+  else{useGemini=true;geminiMic()}
+ };
+ try{r.start();listening("Bolo…")}catch{rec=null;useGemini=true;geminiMic()}
+}
+async function geminiMic(){
+ if(opening)return;opening=true;
  try{
-  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-  recorder=new MediaRecorder(stream);chunks=[];
-  recorder.ondataavailable=e=>chunks.push(e.data);
-  recorder.onstop=async()=>{
-   stream.getTracks().forEach(t=>t.stop());$("mic").classList.remove("on");$("box").placeholder="Awaaz ko text bana raha hoon…";
-   const blob=new Blob(chunks,{type:recorder.mimeType||"audio/webm"});
-   const rd=new FileReader();
+  const mic=await navigator.mediaDevices.getUserMedia({audio:true}),chunks=[],m=new MediaRecorder(mic);
+  recorder=m;
+  m.ondataavailable=e=>chunks.push(e.data);
+  const timer=setTimeout(()=>m.state==="recording"&&m.stop(),60000);
+  m.onstop=()=>{
+   clearTimeout(timer);mic.getTracks().forEach(t=>t.stop());recorder=null;idle();$("box").placeholder="Awaaz ko text bana raha hoon…";
+   const blob=new Blob(chunks,{type:m.mimeType||"audio/webm"}),rd=new FileReader();
    rd.onload=async()=>{
     try{
      const r=await fetch(API.replace("/api/chat","/api/stt"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mime:blob.type,data:String(rd.result).split(",")[1]})});
      const j=await r.json().catch(()=>({}));
-     if(j.text){$("box").value=($("box").value+" "+j.text).trim();grow()}
-     else alert("Awaaz samajh nahi aayi, phir bolo.");
-    }catch(e){alert("Awaaz nahi gayi, net check karo.")}
-    $("box").placeholder="Apna sawal likho";
+     if(j.text)addText($("box").value+" "+j.text);else alert(j.error||"Awaaz samajh nahi aayi, phir bolo.");
+    }catch{alert("Awaaz nahi gayi, net check karo.")}
+    idle();
    };
    rd.readAsDataURL(blob);
   };
-  recorder.start();$("mic").classList.add("on");$("box").placeholder="Bol rahe ho… band karne ke liye mic phir dabao";
- }catch(e){alert("Mic ki permission do, phir bolo.")}
+  m.start();listening("Bolo, phir mic dobara dabao");
+ }catch{alert("Mic ki permission do, phir bolo.")}
+ opening=false;
+}
+$("mic").onclick=()=>{
+ stopSpeak();
+ if(rec)return rec.stop();
+ if(recorder)return recorder.stop();
+ useGemini?geminiMic():browserMic();
 };
 draw();
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});

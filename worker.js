@@ -39,14 +39,22 @@ function parts(j) { // [thinking, jawab]
 
 async function edgeTTS(text, voice) {
   const token = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
-  const ticks = Math.floor((Date.now() / 1000 + 11644473600) / 300) * 300 * 10000000;
+  let ticks = BigInt(Math.floor(Date.now() / 1000) + 11644473600);
+  ticks = (ticks - ticks % 300n) * 10000000n;
   const hashBuf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(ticks) + token));
-  const gec = [...new Uint8Array(hashBuf)].map(b => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+  const hex = b => [...b].map(x => x.toString(16).padStart(2, "0")).join("").toUpperCase();
+  const gec = hex(new Uint8Array(hashBuf));
   const id = crypto.randomUUID().replace(/-/g, "");
-  const url = `https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=${token}&ConnectionId=${id}&Sec-MS-GEC=${gec}&Sec-MS-GEC-Version=1-130.0.2849.68`;
-  const resp = await fetch(url, { headers: { Upgrade: "websocket", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0" } });
+  const url = `https://api.msedgeservices.com/tts/cognitiveservices/websocket/v1?Ocp-Apim-Subscription-Key=${token}&ConnectionId=${id}&Sec-MS-GEC=${gec}&Sec-MS-GEC-Version=1-143.0.3650.75`;
+  const resp = await fetch(url, { headers: {
+    Upgrade: "websocket",
+    Origin: "chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold",
+    Cookie: "muid=" + hex(crypto.getRandomValues(new Uint8Array(16))) + ";",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0",
+  } });
   const ws = resp.webSocket;
   if (!ws) throw new Error("edge ws fail " + resp.status);
+  ws.binaryType = "arraybuffer"; // naye compatibility_date mein default Blob hai
   ws.accept();
   const esc = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
   return await new Promise((resolve, reject) => {
@@ -62,6 +70,7 @@ async function edgeTTS(text, voice) {
         chunks.push(buf.slice(2 + headLen));
       }
     });
+    ws.addEventListener("close", () => { if (!done) { done = true; clearTimeout(timer); reject(new Error("edge band ho gaya")); } });
     ws.addEventListener("error", () => { if (!done) { done = true; clearTimeout(timer); reject(new Error("edge error")); } });
     const ts = new Date().toISOString();
     ws.send(`X-Timestamp:${ts}\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":false,"wordBoundaryEnabled":false},"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}`);
@@ -72,41 +81,54 @@ async function edgeTTS(text, voice) {
 export default {
   async fetch(req, env, ctx) {
     const path = new URL(req.url).pathname;
+    if (!path.startsWith("/api/")) return env.ASSETS.fetch(req);
+    const origin = req.headers.get("Origin") || "";
+    const h = { "Access-Control-Allow-Origin": ALLOWED.includes(origin) ? origin : ALLOWED[0], "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "POST, OPTIONS", Vary: "Origin" };
+    const fail = (error, status) => Response.json({ error }, { status, headers: h });
+    const max = { "/api/chat": 10, "/api/tts": 30, "/api/stt": 10 }[path];
+    if (!max) return fail("Nahi mila", 404);
+    if (req.method === "OPTIONS") return new Response(null, { headers: h });
+    if (req.method !== "POST") return fail("POST only", 405);
+    if (!ALLOWED.includes(origin)) return fail("Ijazat nahi", 403);
+
+    const ip = req.headers.get("CF-Connecting-IP") || "x", now = Date.now(), bucket = ip + path;
+    const list = (hits.get(bucket) || []).filter(t => now - t < 60000);
+    if (hits.size > 5000) hits.clear();
+    hits.set(bucket, [...list, now]);
+    if (list.length >= max || (path !== "/api/tts" && env.LIMIT && !(await env.LIMIT.limit({ key: bucket })).success)) return fail("Bahut tez bhej rahe ho, 1 minute ruko.", 429);
+    if (Number(req.headers.get("Content-Length") || 0) > 7500000) return fail("Bahut bada data", 413);
+
     if (path === "/api/tts") {
-      const origin2 = req.headers.get("Origin") || "";
-      const h2 = { "Access-Control-Allow-Origin": ALLOWED.includes(origin2) ? origin2 : ALLOWED[0], "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
-      if (req.method === "OPTIONS") return new Response(null, { headers: h2 });
       const { text, engine } = await req.json().catch(() => ({}));
       if (engine === "edge-swara" || engine === "edge-madhur") {
         try { const mp3 = await edgeTTS(String(text || "").slice(0, 1200), engine === "edge-swara" ? "hi-IN-SwaraNeural" : "hi-IN-MadhurNeural");
-          return new Response(mp3, { headers: { ...h2, "Content-Type": "audio/mpeg" } });
-        } catch (e) { return Response.json({ error: String(e.message || e) }, { status: 502, headers: h2 }); }
+          return new Response(mp3, { headers: { ...h, "Content-Type": "audio/mpeg" } });
+        } catch (e) { return Response.json({ error: String(e.message || e) }, { status: 502, headers: h }); }
       }
-      if (!env.GEMINI_API_KEY) return Response.json({ error: "no key" }, { status: 502, headers: h2 });
-      if (!text) return Response.json({ error: "khali" }, { status: 400, headers: h2 });
+      if (!env.GEMINI_API_KEY) return Response.json({ error: "no key" }, { status: 502, headers: h });
+      if (!text) return Response.json({ error: "khali" }, { status: 400, headers: h });
+      let status = 502;
       for (const model of ["gemini-2.5-flash-preview-tts", "gemini-3.1-flash-tts-preview"]) {
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
           method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
           body: JSON.stringify({ contents: [{ parts: [{ text: "Ye text natural awaaz mein padho: " + String(text).slice(0, 1200) }] }],
             generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } } } }),
         });
+        if (r.status === 429) status = 429;
         const data = await r.json().catch(() => ({}));
         const part = data.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
         if (r.ok && part) {
           const bin = Uint8Array.from(atob(part.inlineData.data), c => c.charCodeAt(0));
           const wav = pcmToWav(bin, 24000);
-          return new Response(wav, { headers: { ...h2, "Content-Type": "audio/wav" } });
+          return new Response(wav, { headers: { ...h, "Content-Type": "audio/wav" } });
         }
       }
-      return Response.json({ error: "tts fail" }, { status: 502, headers: h2 });
+      return fail("tts fail", status);
     }
     if (path === "/api/stt") {
-      const origin3 = req.headers.get("Origin") || "";
-      const h3 = { "Access-Control-Allow-Origin": ALLOWED.includes(origin3) ? origin3 : ALLOWED[0], "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
-      if (req.method === "OPTIONS") return new Response(null, { headers: h3 });
-      if (!env.GEMINI_API_KEY) return Response.json({ error: "no key" }, { status: 502, headers: h3 });
+      if (!env.GEMINI_API_KEY) return Response.json({ error: "no key" }, { status: 502, headers: h });
       const { mime, data } = await req.json().catch(() => ({}));
-      if (!data) return Response.json({ error: "khali" }, { status: 400, headers: h3 });
+      if (!data) return Response.json({ error: "khali" }, { status: 400, headers: h });
       for (const model of ["gemini-flash-latest", "gemini-3.5-flash-lite"]) {
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
           method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
@@ -114,24 +136,10 @@ export default {
         });
         const j = await r.json().catch(() => ({}));
         const text = j.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("").trim();
-        if (r.ok && text) return Response.json({ text }, { headers: h3 });
+        if (r.ok && text) return Response.json({ text }, { headers: h });
       }
-      return Response.json({ error: "stt fail" }, { status: 502, headers: h3 });
+      return Response.json({ error: "stt fail" }, { status: 502, headers: h });
     }
-    if (path !== "/api/chat") return env.ASSETS.fetch(req);
-    const origin = req.headers.get("Origin") || "";
-    const h = { "Access-Control-Allow-Origin": ALLOWED.includes(origin) ? origin : ALLOWED[0], "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "POST, OPTIONS", Vary: "Origin" };
-    const fail = (error, status) => Response.json({ error }, { status, headers: h });
-    if (req.method === "OPTIONS") return new Response(null, { headers: h });
-    if (req.method !== "POST") return fail("POST only", 405);
-    if (!ALLOWED.includes(origin)) return fail("Ijazat nahi", 403);
-
-    const ip = req.headers.get("CF-Connecting-IP") || "x", now = Date.now();
-    const list = (hits.get(ip) || []).filter(t => now - t < 60000);
-    if (hits.size > 5000) hits.clear();
-    hits.set(ip, [...list, now]);
-    if (list.length >= 10 || (env.LIMIT && !(await env.LIMIT.limit({ key: ip })).success)) return fail("Bahut tez bhej rahe ho, 1 minute ruko.", 429);
-
     const raw = await req.text();
     if (raw.length > 7000000) return fail("Chat bahut lambi hai, nayi chat shuru karo.", 413);
     let messages;
