@@ -65,6 +65,7 @@ textarea{flex:1;min-width:0;resize:none;outline:0;max-height:150px;padding:8px 1
 #set input{width:100%;border:1px solid var(--l);border-radius:10px;padding:10px;margin:6px 0}
 #set section{border-bottom:1px solid var(--l);padding:12px 0}#set .note{color:var(--d);font-size:15px;margin:10px 0 0}
 #menu hr{border:0;border-top:1px solid var(--l);margin:12px 0}
+.plug{display:flex;gap:8px;align-items:center;padding:6px 0}#custom{width:100%;box-sizing:border-box;border:1px solid var(--l);border-radius:10px;padding:8px;background:var(--s);color:var(--t)}#memlist small{display:block;color:var(--d);padding:2px 0}
 #authbar{display:flex;align-items:center;gap:8px;padding:10px 4px;position:sticky;bottom:-14px;background:var(--s);border-top:1px solid var(--l);margin-top:12px}
 #avatar{width:36px;height:36px;border-radius:50%;background:var(--a);color:var(--on);display:inline-flex;align-items:center;justify-content:center;font-weight:700;flex:none}
 #authwho{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:15px;color:var(--d)}
@@ -110,6 +111,11 @@ textarea{flex:1;min-width:0;resize:none;outline:0;max-height:150px;padding:8px 1
 <hr>
 <button id="keys">Add API key</button><button id="theme">Light / Dark</button><button id="install">Install app</button>
 <a href="guide.html">Help</a><a href="privacy.html">Privacy and contact</a><hr><small>Past chats</small><div id="list"></div>
+<hr><small>Plugins</small>
+<label class="plug"><input type="checkbox" id="plugmem"> Memory — yaad rakhega</label>
+<label class="plug"><input type="checkbox" id="plugweb"> Web search — internet se jawab</label>
+<textarea id="custom" rows="2" placeholder="Custom instruction: AI kaise jawab de"></textarea>
+<div id="memlist"></div>
 <div id="authbar"><span id="avatar" aria-hidden="true">?</span><span id="authwho">Login nahi hai</span><button id="glogin" aria-label="Gmail se login">✉ Gmail</button><button id="login">Email code</button></div></nav>
 <script>
 const API="https://personal-ai-website.godanimeindian.workers.dev/api/chat";
@@ -318,14 +324,16 @@ async function send(){
  $("box").value="";grow();
  const mine=el("div","user",q),box=el("div","ai");$("chat").append(mine,box);paint(box,"","");bottom();
  const ctl=stop=new AbortController();bar.classList.add("busy");$("send").innerHTML='<svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></svg>';$("send").ariaLabel="Stop";
- const msgs=[{role:"system",content:SYSTEM},...hist.slice(-20).map(m=>({role:m.role,content:m.content})),{role:"user",content:q||"Look at this file/photo and tell me about it.",...(pendingFile?{file:pendingFile}:{})}];
+ if($("plugmem").checked&&/yaad rakho|remember/i.test(q)){mem.push(q.replace(/yaad rakho|remember/i,"").trim()||q);mem=mem.slice(-30);put("mem",JSON.stringify(mem));memUI()}
+ const sys=SYSTEM+" Aaj ki date/time: "+new Date().toLocaleString("en-IN")+"."+($("custom").value.trim()?" User ki custom instruction: "+$("custom").value.trim():"")+($("plugmem").checked&&mem.length?" User ke baare mein yaad rakhi baatein: "+mem.join("; "):"");
+ const msgs=[{role:"system",content:sys},...hist.slice(-20).map(m=>({role:m.role,content:m.content})),{role:"user",content:q||"Look at this file/photo and tell me about it.",...(pendingFile?{file:pendingFile}:{})}];
  const first=$("pick").value;
  let tries=[first,...Object.keys(P).filter(i=>i!==first)].filter(i=>P[i]&&get("key_"+i)).flatMap(i=>P[i].m.map(m=>[i,m]));
  if(first==="free"||!tries.length)tries=[["free"]];
  let t="",a="",label="",error="",wait=false;
  for(const[id,model]of tries){
   try{
-   const r=id==="free"?await fetch(API,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:msgs})}):await direct(id,model,msgs,ctl.signal);
+   const r=id==="free"?await fetch(API,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:msgs,web:$("plugweb").checked})}):await direct(id,model,msgs,ctl.signal);
    if(!r.ok){const d=await r.json().catch(()=>({}));error=(id==="free"&&d.error)||(id==="free"?"Free":P[id].n)+": "+why(r.status);continue}
    label=id==="free"?"Free":P[id].n+" · "+model;
    await stream(r,j=>{
@@ -349,6 +357,10 @@ async function send(){
   hist.push({role:"user",content:q+(sent?" [file: "+sent.name+"]":"")},{role:"assistant",content:shown,think:t.slice(0,3000)});hist=hist.slice(-40);save();
  }else{box.className="err";box.textContent=ctl.signal.aborted?"Stopped.":error||"No reply received.";$("box").value=q;grow()}
 }
+let mem=[];try{mem=JSON.parse(get("mem")||"[]")}catch{}
+function memUI(){const d=$("memlist");if(d)d.innerHTML=mem.map((m,i)=>`<small>• ${esc(m)} <button data-mem="${i}">✕</button></small>`).join("");d?.querySelectorAll("[data-mem]").forEach(b=>b.onclick=()=>{mem.splice(+b.dataset.mem,1);put("mem",JSON.stringify(mem));memUI()})}
+$("plugmem").checked=get("plugmem")!=="0";$("plugweb").checked=get("plugweb")==="1";$("custom").value=get("custom")||"";
+$("plugmem").onchange=e=>put("plugmem",e.target.checked?"1":"0");$("plugweb").onchange=e=>put("plugweb",e.target.checked?"1":"0");$("custom").oninput=e=>put("custom",e.target.value);memUI();
 const sendIcon=$("send").innerHTML;
 const grow=()=>{const b=$("box");b.style.height="auto";b.style.height=Math.min(b.scrollHeight,150)+"px";bar.classList.toggle("has",!!b.value.trim()||!!pendingFile)};
 function menu(o){$("menu").hidden=$("shade").hidden=!o;if(!o)return;

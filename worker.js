@@ -12,18 +12,18 @@ const PROVIDERS = [
 const GEMINI_VOICES = ["Sulafat", "Achird", "Aoede", "Charon", "Kore", "Puck"];
 const GEMINI_STYLE = "Say this in a warm, natural, friendly voice like an Indian friend chatting. Clear Hindi, English words pronounced the Indian way, relaxed pace, not like a news reader: ";
 
-async function request(id, base, key, model, messages, think) {
+async function request(id, base, key, model, messages, think, web) {
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 10000);
-  try { return await requestRaw(id, base, key, model, messages, think, ctl.signal); }
+  try { return await requestRaw(id, base, key, model, messages, think, ctl.signal, web); }
   finally { clearTimeout(timer); }
 }
-function requestRaw(id, base, key, model, messages, think, signal) {
+function requestRaw(id, base, key, model, messages, think, signal, web) {
   if (id === "gemini") return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`, {
     method: "POST", signal, headers: { "Content-Type": "application/json", "x-goog-api-key": key },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: messages.filter(m => m.role === "system").map(m => m.content).join("\n") || "User ki bhasha mein jawab do." }] },
       contents: messages.filter(m => m.role !== "system").map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }, ...(m.file?.data ? [{ inlineData: { mimeType: m.file.mime, data: m.file.data } }] : [])] })),
-      generationConfig: { ...(think && { thinkingConfig: { includeThoughts: true, thinkingLevel: "medium" } }) },
+      ...(web && { tools: [{ google_search: {} }] }), generationConfig: { ...(think && { thinkingConfig: { includeThoughts: true, thinkingLevel: "medium" } }) },
       safetySettings: ["HARM_CATEGORY_HARASSMENT","HARM_CATEGORY_HATE_SPEECH","HARM_CATEGORY_SEXUALLY_EXPLICIT","HARM_CATEGORY_DANGEROUS_CONTENT"].map(category => ({ category, threshold: "BLOCK_NONE" })),
     }),
   });
@@ -151,9 +151,9 @@ export default {
     }
     const raw = await req.text();
     if (raw.length > 7000000) return fail("Chat bahut lambi hai, nayi chat shuru karo.", 413);
-    let messages;
+    let messages, web=false;
     try {
-      messages = JSON.parse(raw).messages.slice(-21)
+      const body=JSON.parse(raw); web=!!body.web; messages = body.messages.slice(-21)
         .filter(m => ["system", "user", "assistant"].includes(m.role) && typeof m.content === "string")
         .map(m => m.file?.data && m.file.data.length < 6000000 ? m : { role: m.role, content: m.content });
     } catch { return fail("Galat data", 400); }
@@ -165,7 +165,7 @@ export default {
       for (const model of models) {
         let r;
         try {
-          r = await request(id, base, env[keyName], model, messages, true);
+          r = await request(id, base, env[keyName], model, messages, true, web);
           if (r.status === 400) r = await request(id, base, env[keyName], model, messages, false);
         } catch { last = id + " network"; continue; }
         if (!r.ok) { last = id + " " + r.status; continue; }
