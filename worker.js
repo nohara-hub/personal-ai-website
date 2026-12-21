@@ -12,9 +12,14 @@ const PROVIDERS = [
 const GEMINI_VOICES = ["Sulafat", "Achird", "Aoede", "Charon", "Kore", "Puck"];
 const GEMINI_STYLE = "Say this in a warm, natural, friendly voice like an Indian friend chatting. Clear Hindi, English words pronounced the Indian way, relaxed pace, not like a news reader: ";
 
-function request(id, base, key, model, messages, think) {
+async function request(id, base, key, model, messages, think) {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 25000);
+  try { return await requestRaw(id, base, key, model, messages, think, ctl.signal); }
+  finally { clearTimeout(timer); }
+}
+function requestRaw(id, base, key, model, messages, think, signal) {
   if (id === "gemini") return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`, {
-    method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+    method: "POST", signal, headers: { "Content-Type": "application/json", "x-goog-api-key": key },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: messages.filter(m => m.role === "system").map(m => m.content).join("\n") || "User ki bhasha mein jawab do." }] },
       contents: messages.filter(m => m.role !== "system").map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }, ...(m.file?.data ? [{ inlineData: { mimeType: m.file.mime, data: m.file.data } }] : [])] })),
@@ -24,7 +29,7 @@ function request(id, base, key, model, messages, think) {
   });
   const extra = !think ? {} : model.startsWith("qwen/") ? { reasoning_format: "parsed", reasoning_effort: "medium" } : {};
   return fetch(base + "/chat/completions", {
-    method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
+    method: "POST", signal, headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
     body: JSON.stringify({ model, messages, stream: true, ...extra }),
   });
 }
