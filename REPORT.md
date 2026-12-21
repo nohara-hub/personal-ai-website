@@ -1,4 +1,12 @@
 # Report, round 2 (base: GitHub repo ki files)
+## Round 3 (neeche ke purane notes se jahan farq ho, ye sahi hai)
+- Plugins: search ke paas + (custom MCP, skill likho/upload/GitHub repo). Skills isi page par; menu ka Skills button chhupaya.
+- Connectors: GitHub, Gmail/Outlook (sirf draft), Calendar (event form), Spotify (search link), Slack/Discord (webhook message), Notion (sirf search), Weather, Wikipedia.
+- Hataye: Drive, Dropbox (OAuth app chahiye); Shop, Expedia, Booking, iCloud, Business; Settings se Verify age, Codex, Ads controls.
+- Webhook/token browser localStorage mein; Slack/Notion worker se jate hain, save nahi hote. Logout par hat jate hain.
+- Custom MCP mein login/auth header support nahi.
+- Automated tests mock/jsdom hain; asli Slack, Discord, Notion, GitHub, mobile look TEST NAHI HUA.
+
 ## Badla
 - Settings: ek grouped list (Account se Search settings tak).
 - Plugins: search, Installed / Popular / New & Noteworthy / Small Business, + aur Remove.

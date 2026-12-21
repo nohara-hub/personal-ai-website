@@ -107,7 +107,7 @@ export default {
     const origin = req.headers.get("Origin") || "";
     const h = { "Access-Control-Allow-Origin": ALLOWED.includes(origin) ? origin : ALLOWED[0], "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "POST, OPTIONS", Vary: "Origin" };
     const fail = (error, status) => Response.json({ error }, { status, headers: h });
-    const max = { "/api/chat": 10, "/api/tts": 30, "/api/stt": 10, "/api/mcp": 10 }[path];
+    const max = { "/api/chat": 10, "/api/tts": 30, "/api/stt": 10, "/api/mcp": 10, "/api/hook": 10 }[path];
     if (!max) return fail("Nahi mila", 404);
     if (req.method === "OPTIONS") return new Response(null, { headers: h });
     if (req.method !== "POST") return fail("POST only", 405);
@@ -127,6 +127,23 @@ export default {
       const who = day + ":" + ip, mine = Number(await env.USAGE.get(who)) || 0;
       if (mine >= Number(env.USER_DAILY_LIMIT || 200)) return fail("Tumhari aaj ki limit khatam. Kal try karo.", 429);
       ctx.waitUntil(Promise.all([[day, n], [who, mine]].map(([k, v]) => env.USAGE.put(k, String(v + 1), { expirationTtl: 172800 }))).catch(() => {}));
+    }
+    if (path === "/api/hook") { // sirf Slack webhook aur Notion search, koi aur URL nahi
+      const { kind, secret, text } = await req.json().catch(() => ({}));
+      const s = String(secret || ""), t = String(text || "").slice(0, 2000);
+      try {
+        if (kind === "slack" && /^https:\/\/hooks\.slack\.com\/services\/[\w/]+$/.test(s)) {
+          const r = await fetch(s, { method: "POST", redirect: "manual", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: t.replace(/&/g, "&amp;").replace(/</g, "&lt;") }) });
+          return r.ok ? Response.json({ result: "Message bhej diya" }, { headers: h }) : fail("Slack " + r.status, 502);
+        }
+        if (kind === "notion" && s) {
+          const r = await fetch("https://api.notion.com/v1/search", { method: "POST", headers: { Authorization: "Bearer " + s, "Notion-Version": "2022-06-28", "Content-Type": "application/json" }, body: JSON.stringify({ query: t, page_size: 10 }) });
+          if (!r.ok) return fail("Notion " + r.status, 502);
+          const d = await r.json();
+          return Response.json({ result: d.results.map(p => ({ title: (p.title || Object.values(p.properties || {}).find(v => v.type === "title")?.title || []).map(x => x.plain_text).join(""), url: p.url })) }, { headers: h });
+        }
+        return fail("Galat connector data", 400);
+      } catch { return fail("Connector tak nahi pahunch paye", 502); }
     }
     if (path === "/api/mcp") {
       try {
