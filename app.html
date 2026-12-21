@@ -50,7 +50,7 @@
 </form>
 <script>
 const PROVIDERS = {
-  gemini:     { name:'Gemini (Google)', url:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model:'gemini-2.5-flash' },
+  gemini:     { name:'Gemini (Google)', url:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model:'gemini-flash-latest', models:['gemini-flash-latest','gemini-2.5-flash','gemini-2.0-flash','gemini-1.5-flash'] },
   groq:       { name:'Groq',            url:'https://api.groq.com/openai/v1/chat/completions', model:'llama-3.3-70b-versatile' },
   openrouter: { name:'OpenRouter',      url:'https://openrouter.ai/api/v1/chat/completions', model:'meta-llama/llama-3.3-70b-instruct:free' },
   cerebras:   { name:'Cerebras',        url:'https://api.cerebras.ai/v1/chat/completions', model:'llama-3.3-70b' },
@@ -90,12 +90,16 @@ function addMsg(text, cls, who) {
 async function askProvider(id, messages) {
   const p = PROVIDERS[id], key = localStorage.getItem('key_'+id);
   if (!key) throw new Error('no key');
-  const r = await fetch(p.url, { method:'POST',
-    headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer '+key },
-    body: JSON.stringify({ model:p.model, messages }) });
-  if (!r.ok) throw new Error(id+' '+r.status);
-  const d = await r.json();
-  return d.choices[0].message.content;
+  let lastErr='';
+  for (const model of (p.models || [p.model])) {
+    const r = await fetch(p.url, { method:'POST',
+      headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer '+key },
+      body: JSON.stringify({ model, messages }) });
+    if (r.ok) { const d = await r.json(); return d.choices[0].message.content; }
+    lastErr = id+' '+r.status+' '+model;
+    if (r.status !== 404) break;
+  }
+  throw new Error(lastErr);
 }
 $('form').onsubmit = async e => {
   e.preventDefault();
