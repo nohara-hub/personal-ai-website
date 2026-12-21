@@ -67,7 +67,7 @@ const why = s => ({400:"Request ya key galat hai",401:"Key galat hai",402:"Free 
 
 async function ask(id,msgs){
   const p = P[id]; let last;
-  for (const model of p.m){
+  for (const model of p.m){ if(window._wait) window._wait.textContent="⏳ "+p.n+" · "+model+" soch raha hai…";
     let r;
     try {
       r = await fetch(p.u,{method:"POST",signal:AbortSignal.timeout(60000),
@@ -77,8 +77,8 @@ async function ask(id,msgs){
       throw Error(e.name==="TimeoutError" ? "Jawab aane mein bahut der hui" : "Connect nahi hua (internet band hai ya browser ne roka / CORS)");
     }
     if (r.ok){
-      const text = (await r.json().catch(()=>null))?.choices?.[0]?.message?.content;
-      if (text) return {text,model};
+      const msg = (await r.json().catch(()=>null))?.choices?.[0]?.message; const text = msg?.content; const think = msg?.reasoning_content || msg?.reasoning || "";
+      if (text) return {text,model,think};
       last = "Khaali jawab aaya";
       continue;
     }
@@ -97,14 +97,14 @@ async function send(){
   $("box").value = "";
   add(q,"user");
   $("send").disabled = $("clear").disabled = true;
-  const wait = note("Soch raha hoon…");
+  const wait = note("⏳ Soch raha hai…"); window._wait=wait;
   const msgs = [{role:"system",content:"User ki bhasha aur lipi mein hi jawab do: Hindi mein Hindi, Hinglish mein Hinglish."},
     ...hist.slice(-20),{role:"user",content:q}];
   let ok = false;
   for (const id of order){
     try {
       const a = await ask(id,msgs);
-      add(a.text,"ai"); note("— " + P[id].n + " · " + a.model);
+      if (a.think) add("🧠 Thinking:\n"+a.think,"ai"); add(a.text,"ai"); note("— " + P[id].n + " · " + a.model);
       hist.push({role:"user",content:q},{role:"assistant",content:a.text});
       hist = hist.slice(-40); put("chat",JSON.stringify(hist));
       ok = true; break;
