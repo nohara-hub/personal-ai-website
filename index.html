@@ -2,96 +2,142 @@
 <html lang="hi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mera AI</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.mistral.ai https://api.cerebras.ai https://router.huggingface.co">
+<title>Mera AI Dost</title>
 <style>
-  * { box-sizing: border-box; }
-  body { margin:0; font-family: system-ui, sans-serif; background:#0f1115; color:#eee;
-         display:flex; flex-direction:column; height:100dvh; }
-  header { padding:12px 16px; background:#171a21; font-weight:700; font-size:18px;
-           display:flex; justify-content:space-between; align-items:center; }
-  header small { font-weight:400; font-size:12px; color:#9aa3b2; }
-  #chat { flex:1; overflow-y:auto; padding:14px; display:flex; flex-direction:column; gap:10px; }
-  .msg { max-width:88%; padding:10px 13px; border-radius:16px; line-height:1.5;
-         white-space:pre-wrap; word-break:break-word; font-size:16px; }
-  .user { align-self:flex-end; background:#2563eb; color:#fff; border-bottom-right-radius:4px; }
-  .ai   { align-self:flex-start; background:#1e222c; border-bottom-left-radius:4px; }
-  .err  { align-self:flex-start; background:#3a1d1d; color:#ffb4b4; }
-  .who  { font-size:11px; color:#9aa3b2; margin-bottom:3px; }
-  form { display:flex; gap:8px; padding:10px; background:#171a21; }
-  textarea { flex:1; resize:none; border:1px solid #2b303c; border-radius:14px;
-             background:#0f1115; color:#eee; padding:12px; font-size:16px; max-height:120px; }
-  button { border:0; border-radius:14px; background:#2563eb; color:#fff;
-           padding:0 20px; font-size:16px; font-weight:700; }
-  button:disabled { opacity:.5; }
+:root{color-scheme:dark;--bg:#171a2b;--card:#232842;--me:#f2b134;--tx:#f4f3fa;--dim:#aeb1cb}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--tx);font:19px/1.55 system-ui,"Noto Sans Devanagari",sans-serif;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header,footer{display:flex;gap:8px;padding:10px;align-items:flex-end}
+select,input,textarea,button{font:inherit;color:var(--tx);background:var(--card);border:1px solid #3b4166;border-radius:10px;padding:10px 12px}
+select,textarea,input{flex:1;min-width:0;width:100%}
+textarea{resize:none;max-height:140px}
+.main{background:var(--me);color:#201700;font-weight:700;border:0}
+button:disabled{opacity:.5}
+#chat{flex:1;overflow-y:auto;padding:10px}
+.m{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);border-radius:14px;padding:10px 14px;margin:0 12% 10px 0;width:fit-content;max-width:88%}
+.user{background:var(--me);color:#201700;margin:0 0 10px auto}
+.note{font-size:16px;color:var(--dim);background:none;padding:2px}
+#set{flex:1;overflow-y:auto;padding:12px}
+#set section{border-bottom:1px solid #3b4166;padding:12px 0}
+#set a{color:var(--me)}
+.row{display:flex;gap:8px;margin-top:8px}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
-<header><span>🤖 Mera AI</span><small id="status">…</small></header>
-<div id="chat">
-  <div class="msg ai">Namaste bhai! Kuch bhi poochho — Hindi, Hinglish ya English, jis bhasha mein likhoge usi mein jawab milega.</div>
-</div>
-<form id="form">
-  <textarea id="input" rows="1" placeholder="Yahan likho…"></textarea>
-  <button id="send" type="submit">Bhejo</button>
-</form>
+<header>
+  <select id="pick" aria-label="AI chuno"></select>
+  <button id="gear">🔑 Key</button>
+  <button id="clear" aria-label="Chat mitao">🗑️</button>
+</header>
+<main id="chat"></main>
+<div id="set" hidden></div>
+<footer>
+  <textarea id="box" rows="1" placeholder="Yahan likho…"></textarea>
+  <button id="send" class="main">Bhejo</button>
+</footer>
 <script>
-const chatEl = document.getElementById('chat');
-const input = document.getElementById('input');
-const sendBtn = document.getElementById('send');
-const history = [];
+const P = {
+ gemini:{n:"Gemini",u:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",k:"https://aistudio.google.com/apikey",
+  m:["gemini-flash-latest","gemini-3.8-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite"]},
+ groq:{n:"Groq",u:"https://api.groq.com/openai/v1/chat/completions",k:"https://console.groq.com/keys",m:["openai/gpt-oss-120b","openai/gpt-oss-20b"]},
+ mistral:{n:"Mistral",u:"https://api.mistral.ai/v1/chat/completions",k:"https://console.mistral.ai/api-keys",m:["mistral-small-latest"]},
+ openrouter:{n:"OpenRouter",u:"https://openrouter.ai/api/v1/chat/completions",k:"https://openrouter.ai/keys",m:["openrouter/free"]},
+ cerebras:{n:"Cerebras (trial)",u:"https://api.cerebras.ai/v1/chat/completions",k:"https://cloud.cerebras.ai",m:["gpt-oss-120b"]},
+ hf:{n:"HuggingFace (kam free)",u:"https://router.huggingface.co/v1/chat/completions",k:"https://huggingface.co/settings/tokens",m:["openai/gpt-oss-120b"]}
+};
+const $ = id => document.getElementById(id);
+const get = (k,d="") => { try { return localStorage.getItem(k) ?? d } catch { return d } };
+const put = (k,v) => { try { v ? localStorage.setItem(k,v) : localStorage.removeItem(k) } catch { note("⚠️ Phone mein save nahi ho raha. Incognito band karo.") } };
+let hist = [];
+try { hist = JSON.parse(get("chat","[]")) } catch {}
 
-fetch('/health').then(r => r.json()).then(d => {
-  document.getElementById('status').textContent =
-    d.providers_configured.length ? d.providers_configured.join(' · ') : 'key nahi lagi';
-}).catch(() => {});
+function add(text,cls){
+  const d = document.createElement("div");
+  d.className = "m " + cls; d.textContent = text;
+  $("chat").append(d); $("chat").scrollTop = 1e9;
+  return d;
+}
+const note = t => add(t,"note");
 
-function addMsg(text, cls, who) {
-  const div = document.createElement('div');
-  div.className = 'msg ' + cls;
-  if (who) { const w = document.createElement('div'); w.className = 'who'; w.textContent = who; div.appendChild(w); }
-  div.appendChild(document.createTextNode(text));
-  chatEl.appendChild(div);
-  chatEl.scrollTop = chatEl.scrollHeight;
-  return div;
+const why = s => ({400:"Request ya key galat hai",401:"Key galat hai",402:"Free credit khatam",403:"Permission nahi hai",404:"Model nahi mila",413:"Chat bahut lambi hai, 🗑️ dabao",429:"Free limit khatam, thodi der baad try karo"}[s] || (s>=500 ? "AI ka server abhi kharab hai" : "Kuch gadbad hui"));
+
+async function ask(id,msgs){
+  const p = P[id]; let last;
+  for (const model of p.m){
+    let r;
+    try {
+      r = await fetch(p.u,{method:"POST",signal:AbortSignal.timeout(60000),
+        headers:{"Content-Type":"application/json",Authorization:"Bearer "+get("key_"+id)},
+        body:JSON.stringify({model,messages:msgs})});
+    } catch(e) {
+      throw Error(e.name==="TimeoutError" ? "Jawab aane mein bahut der hui" : "Connect nahi hua (internet band hai ya browser ne roka / CORS)");
+    }
+    if (r.ok){
+      const text = (await r.json().catch(()=>null))?.choices?.[0]?.message?.content;
+      if (text) return {text,model};
+      last = "Khaali jawab aaya";
+      continue;
+    }
+    last = why(r.status) + " (code " + r.status + ")";
+    if (![404,429,500,502,503].includes(r.status)) break;
+  }
+  throw Error(last);
 }
 
-document.getElementById('form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const text = input.value.trim();
-  if (!text) return;
-  input.value = '';
-  addMsg(text, 'user');
-  history.push({ role: 'user', content: text });
-  sendBtn.disabled = true;
-  const wait = addMsg('Soch raha hoon…', 'ai');
-  try {
-    const r = await fetch('/api/chat', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: history }),
-    });
-    const d = await r.json();
-    wait.remove();
-    if (d.reply) {
-      addMsg(d.reply, 'ai', d.provider || '');
-      history.push({ role: 'assistant', content: d.reply });
-    } else {
-      addMsg(d.error || 'Kuch gadbad ho gayi, phir try karo.', 'err');
-      history.pop();
-    }
-  } catch (err) {
-    wait.remove();
-    addMsg('Server se connect nahi ho paya. Internet check karke phir try karo.', 'err');
-    history.pop();
+async function send(){
+  const q = $("box").value.trim();
+  if (!q || $("send").disabled) return;
+  const first = $("pick").value;
+  const order = [first,...Object.keys(P).filter(i=>i!==first)].filter(i=>get("key_"+i));
+  if (!order.length){ note("Pehle 🔑 Key dabao aur koi ek key daalo."); return }
+  $("box").value = "";
+  add(q,"user");
+  $("send").disabled = $("clear").disabled = true;
+  const wait = note("Soch raha hoon…");
+  const msgs = [{role:"system",content:"User ki bhasha aur lipi mein hi jawab do: Hindi mein Hindi, Hinglish mein Hinglish."},
+    ...hist.slice(-20),{role:"user",content:q}];
+  let ok = false;
+  for (const id of order){
+    try {
+      const a = await ask(id,msgs);
+      add(a.text,"ai"); note("— " + P[id].n + " · " + a.model);
+      hist.push({role:"user",content:q},{role:"assistant",content:a.text});
+      hist = hist.slice(-40); put("chat",JSON.stringify(hist));
+      ok = true; break;
+    } catch(e) { note("⚠️ " + P[id].n + ": " + e.message) }
   }
-  sendBtn.disabled = false;
-  input.focus();
-});
+  wait.remove();
+  if (!ok){ note("Koi AI jawab nahi de paya. Sawal wapas box mein hai."); $("box").value = q }
+  $("send").disabled = $("clear").disabled = false;
+}
 
-input.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.getElementById('form').requestSubmit(); }
-});
+for (const [id,p] of Object.entries(P)){
+  $("pick").add(new Option(p.n,id));
+  const s = document.createElement("section");
+  s.innerHTML = `<b>${p.n}</b> <span></span><br><a href="${p.k}" target="_blank" rel="noopener">Yahan se key lo</a>
+  <div class="row"><input type="password" placeholder="Key yahan chipkao" autocomplete="off"></div>
+  <div class="row"><button class="main">Save karo</button><button>Key hatao</button></div>`;
+  const inp = s.querySelector("input"), st = s.querySelector("span"), [save,del] = s.querySelectorAll("button");
+  const show = () => st.textContent = get("key_"+id) ? "✅ key lagi hai" : "❌ key nahi";
+  save.onclick = () => { if (inp.value.trim()) put("key_"+id,inp.value.trim()); inp.value = ""; show() };
+  del.onclick = () => { put("key_"+id,""); show() };
+  show(); $("set").append(s);
+}
+$("pick").value = P[get("pick")] ? get("pick") : "gemini";
+$("pick").onchange = () => put("pick",$("pick").value);
+$("gear").onclick = () => {
+  const open = $("set").hidden;
+  $("set").hidden = !open; $("chat").hidden = open;
+  $("gear").textContent = open ? "⬅️ Chat" : "🔑 Key";
+};
+$("clear").onclick = () => { if (confirm("Poori chat mita dein?")){ hist = []; put("chat",""); $("chat").textContent = "" } };
+$("send").onclick = send;
+for (const m of hist) add(m.content, m.role==="user" ? "user" : "ai");
+if (!hist.length) note("Namaste! 🔑 Key dabao, ek key daalo, phir baat shuru karo.");
 </script>
 </body>
 </html>
