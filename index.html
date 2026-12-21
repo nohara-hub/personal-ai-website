@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mera AI</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background:#0f1115; color:#eee;
+         display:flex; flex-direction:column; height:100dvh; }
+  header { padding:12px 16px; background:#171a21; font-weight:700; font-size:18px;
+           display:flex; justify-content:space-between; align-items:center; }
+  header small { font-weight:400; font-size:12px; color:#9aa3b2; }
+  #chat { flex:1; overflow-y:auto; padding:14px; display:flex; flex-direction:column; gap:10px; }
+  .msg { max-width:88%; padding:10px 13px; border-radius:16px; line-height:1.5;
+         white-space:pre-wrap; word-break:break-word; font-size:16px; }
+  .user { align-self:flex-end; background:#2563eb; color:#fff; border-bottom-right-radius:4px; }
+  .ai   { align-self:flex-start; background:#1e222c; border-bottom-left-radius:4px; }
+  .err  { align-self:flex-start; background:#3a1d1d; color:#ffb4b4; }
+  .who  { font-size:11px; color:#9aa3b2; margin-bottom:3px; }
+  form { display:flex; gap:8px; padding:10px; background:#171a21; }
+  textarea { flex:1; resize:none; border:1px solid #2b303c; border-radius:14px;
+             background:#0f1115; color:#eee; padding:12px; font-size:16px; max-height:120px; }
+  button { border:0; border-radius:14px; background:#2563eb; color:#fff;
+           padding:0 20px; font-size:16px; font-weight:700; }
+  button:disabled { opacity:.5; }
+</style>
+</head>
+<body>
+<header><span>🤖 Mera AI</span><small id="status">…</small></header>
+<div id="chat">
+  <div class="msg ai">Namaste bhai! Kuch bhi poochho — Hindi, Hinglish ya English, jis bhasha mein likhoge usi mein jawab milega.</div>
+</div>
+<form id="form">
+  <textarea id="input" rows="1" placeholder="Yahan likho…"></textarea>
+  <button id="send" type="submit">Bhejo</button>
+</form>
+<script>
+const chatEl = document.getElementById('chat');
+const input = document.getElementById('input');
+const sendBtn = document.getElementById('send');
+const history = [];
+
+fetch('/health').then(r => r.json()).then(d => {
+  document.getElementById('status').textContent =
+    d.providers_configured.length ? d.providers_configured.join(' · ') : 'key nahi lagi';
+}).catch(() => {});
+
+function addMsg(text, cls, who) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + cls;
+  if (who) { const w = document.createElement('div'); w.className = 'who'; w.textContent = who; div.appendChild(w); }
+  div.appendChild(document.createTextNode(text));
+  chatEl.appendChild(div);
+  chatEl.scrollTop = chatEl.scrollHeight;
+  return div;
+}
+
+document.getElementById('form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  addMsg(text, 'user');
+  history.push({ role: 'user', content: text });
+  sendBtn.disabled = true;
+  const wait = addMsg('Soch raha hoon…', 'ai');
+  try {
+    const r = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: history }),
+    });
+    const d = await r.json();
+    wait.remove();
+    if (d.reply) {
+      addMsg(d.reply, 'ai', d.provider || '');
+      history.push({ role: 'assistant', content: d.reply });
+    } else {
+      addMsg(d.error || 'Kuch gadbad ho gayi, phir try karo.', 'err');
+      history.pop();
+    }
+  } catch (err) {
+    wait.remove();
+    addMsg('Server se connect nahi ho paya. Internet check karke phir try karo.', 'err');
+    history.pop();
+  }
+  sendBtn.disabled = false;
+  input.focus();
+});
+
+input.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.getElementById('form').requestSubmit(); }
+});
+</script>
+</body>
+</html>

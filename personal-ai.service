@@ -1,0 +1,12 @@
+[Unit]
+Description=Personal AI chat website
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/personal-ai-website
+ExecStart=/usr/bin/python3 /opt/personal-ai-website/server.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
