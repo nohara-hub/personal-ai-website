@@ -328,7 +328,7 @@ async function send(){
  const mine=el("div","user",q),box=el("div","ai");$("chat").append(mine,box);paint(box,"","");bottom();
  const ctl=stop=new AbortController();bar.classList.add("busy");$("send").innerHTML='<svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></svg>';$("send").ariaLabel="Stop";
  if($("plugmem").checked&&/yaad rakho|remember/i.test(q)){mem.push(q.replace(/yaad rakho|remember/i,"").trim()||q);mem=mem.slice(-30);put("mem",JSON.stringify(mem));memUI()}
- const sys=SYSTEM+" Aaj ki date/time: "+new Date().toLocaleString("en-IN")+"."+($("agent").value?" "+$("agent").value:"")+($("custom").value.trim()?" User ki custom instruction: "+$("custom").value.trim():"")+($("plugmem").checked&&mem.length?" User ke baare mein yaad rakhi baatein: "+mem.join("; "):"");
+ const sys=SYSTEM+" Aaj ki date/time: "+new Date().toLocaleString("en-IN")+"."+($("agent").value?" "+$("agent").value:"")+(JSON.parse(get("skills")||"[]").filter(x=>x[2]).map(x=>" Skill "+x[0]+": "+x[1]).join(""))+($("custom").value.trim()?" User ki custom instruction: "+$("custom").value.trim():"")+($("plugmem").checked&&mem.length?" User ke baare mein yaad rakhi baatein: "+mem.join("; "):"");
  const msgs=[{role:"system",content:sys},...hist.slice(-20).map(m=>({role:m.role,content:m.content})),{role:"user",content:q||"Look at this file/photo and tell me about it.",...(pendingFile?{file:pendingFile}:{})}];
  const first=$("pick").value;
  let tries=[first,...Object.keys(P).filter(i=>i!==first)].filter(i=>P[i]&&get("key_"+i)).flatMap(i=>P[i].m.map(m=>[i,m]));
@@ -373,6 +373,11 @@ function showCustom(){const c=JSON.parse(get("conns")||"[]");$("customconns").in
 document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{const c=JSON.parse(get("conns")||"[]");c.splice(+b.dataset.del,1);put("conns",JSON.stringify(c));showCustom()})}
 showCustom();
 $("addconn").onclick=()=>{const n=prompt("Connector ka naam");if(!n)return;const u=prompt("MCP URL dalo");if(!u)return;const c=JSON.parse(get("conns")||"[]");c.push([n,u]);put("conns",JSON.stringify(c));showCustom();alert("Jud gaya. AI ko iska naam pata chalega.")};
+function showSkills(){const c=JSON.parse(get("skills")||"[]");$("skills").innerHTML=c.map(([n,t,on],i)=>`<div class="plug"><label style="flex:1"><input type="checkbox" data-skill="${i}" ${on?"checked":""}> <b>${n}</b></label><button data-sdel="${i}">Hatao</button></div>`).join("")||"<small>Koi skill nahi</small>";
+document.querySelectorAll("[data-skill]").forEach(b=>b.onchange=()=>{const c=JSON.parse(get("skills")||"[]");c[+b.dataset.skill][2]=b.checked?1:0;put("skills",JSON.stringify(c))});
+document.querySelectorAll("[data-sdel]").forEach(b=>b.onclick=()=>{const c=JSON.parse(get("skills")||"[]");c.splice(+b.dataset.sdel,1);put("skills",JSON.stringify(c));showSkills()})}
+showSkills();
+$("addskill").onclick=()=>{const n=prompt("Skill ka naam");if(!n)return;const t=prompt("Skill mein AI ko kya karna hai, likho");if(!t)return;const c=JSON.parse(get("skills")||"[]");c.push([n,t,1]);put("skills",JSON.stringify(c));showSkills();alert("Skill jud gayi")};
 const sendIcon=$("send").innerHTML;
 const grow=()=>{const b=$("box");b.style.height="auto";b.style.height=Math.min(b.scrollHeight,150)+"px";bar.classList.toggle("has",!!b.value.trim()||!!pendingFile)};
 function menu(o){$("menu").hidden=$("shade").hidden=!o;if(!o)return;
@@ -531,6 +536,8 @@ $("login").onclick=async()=>{
 <button id="closeconn">← Wapas</button><h3>Connectors / Plugins</h3>
 <small>Tools</small><div id="tools"></div>
 <small>Connect karo</small><div id="conns"></div>
+<small>Skills</small><div id="skills"></div>
+<button id="addskill" style="width:100%">＋ Skill lagao</button>
 <button id="addconn" style="width:100%">＋ Custom connector</button><div id="customconns"></div>
 <small>Custom connector mein naam aur MCP URL dalo, jaise Polyfork: https://polyfork.dev/mcp</small></div>
 </body>
