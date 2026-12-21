@@ -396,7 +396,7 @@ $("skillrepo").onclick=async()=>{let u=prompt("GitHub repo ka link dalo");if(!u)
 for(const f of ["SKILL.md","README.md"]){try{const r=await fetch(`https://raw.githubusercontent.com/${m[1]}/${m[2].replace(/\.git$/,"")}/HEAD/${f}`);if(r.ok){const t=await r.text();const c=json("skills");c.push([m[2],t.slice(0,8000),1]);put("skills",JSON.stringify(c));showSkills();alert("Repo skill jud gayi");return}}catch(e){}}
 alert("Repo mein SKILL ya README nahi mila")};
 document.querySelectorAll("#conns a").forEach(a=>{if(a.href.includes("github.com")){a.removeAttribute("href");a.querySelector("button").textContent=get("ghtoken")?"Connected ✓":"Connect";
-a.onclick=async()=>{let t=get("ghtoken");if(!t){t=prompt("GitHub token dalo (github.com Settings > Developer settings > Tokens). Password mat dalo.");if(!t)return}
+a.onclick=async()=>{let t=get("ghtoken");if(!t){location.href="/api/github/login";return}
 try{const r=await fetch("https://api.github.com/user",{headers:{Authorization:"Bearer "+t}});if(!r.ok)throw 0;const u=await r.json();put("ghtoken",t);put("ghuser",u.login);a.querySelector("button").textContent="Connected ✓ "+u.login;notice("GitHub jud gaya: "+u.login)}catch(e){notice("Token galat hai, phir try karo")}}};});
 const sendIcon=$("send").innerHTML;
 const grow=()=>{const b=$("box");b.style.height="auto";b.style.height=Math.min(b.scrollHeight,150)+"px";bar.classList.toggle("has",!!b.value.trim()||!!pendingFile)};
