@@ -9,6 +9,9 @@ const PROVIDERS = [
   ["cerebras", "CEREBRAS_API_KEY", "https://api.cerebras.ai/v1", ["gpt-oss-120b"]],
 ];
 
+const GEMINI_VOICES = ["Sulafat", "Achird", "Aoede", "Charon", "Kore", "Puck"];
+const GEMINI_STYLE = "Say this in a warm, natural, friendly voice like an Indian friend chatting. Clear Hindi, English words pronounced the Indian way, relaxed pace, not like a news reader: ";
+
 function request(id, base, key, model, messages, think) {
   if (id === "gemini") return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`, {
     method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key },
@@ -99,7 +102,8 @@ export default {
     if (Number(req.headers.get("Content-Length") || 0) > 7500000) return fail("Bahut bada data", 413);
 
     if (path === "/api/tts") {
-      const { text, engine } = await req.json().catch(() => ({}));
+      const { text, engine, voice } = await req.json().catch(() => ({}));
+      const vname = GEMINI_VOICES.includes(voice) ? voice : "Sulafat";
       if (engine === "edge-swara" || engine === "edge-madhur") {
         try { const mp3 = await edgeTTS(String(text || "").slice(0, 1200), engine === "edge-swara" ? "hi-IN-SwaraNeural" : "hi-IN-MadhurNeural");
           return new Response(mp3, { headers: { ...h, "Content-Type": "audio/mpeg" } });
@@ -111,8 +115,8 @@ export default {
       for (const model of ["gemini-2.5-flash-preview-tts", "gemini-3.1-flash-tts-preview"]) {
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
           method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-          body: JSON.stringify({ contents: [{ parts: [{ text: "Ye text natural awaaz mein padho: " + String(text).slice(0, 1200) }] }],
-            generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } } } }),
+          body: JSON.stringify({ contents: [{ parts: [{ text: GEMINI_STYLE + String(text).slice(0, 1200) }] }],
+            generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: vname } } } } }),
         });
         if (r.status === 429) status = 429;
         const data = await r.json().catch(() => ({}));
@@ -129,10 +133,10 @@ export default {
       if (!env.GEMINI_API_KEY) return Response.json({ error: "no key" }, { status: 502, headers: h });
       const { mime, data } = await req.json().catch(() => ({}));
       if (!data) return Response.json({ error: "khali" }, { status: 400, headers: h });
-      for (const model of ["gemini-flash-latest", "gemini-3.5-flash-lite"]) {
+      for (const model of ["gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-2.5-flash"]) {
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
           method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-          body: JSON.stringify({ contents: [{ parts: [{ text: "Is awaaz ko bilkul waisa hi text mein likho, kuch aur mat likho. Hindi ho to Hindi/Hinglish mein likho jaisa bola gaya." }, { inlineData: { mimeType: (mime || "audio/webm").split(";")[0], data } }] }] }),
+          body: JSON.stringify({ contents: [{ parts: [{ text: "इस आवाज़ को बिलकुल वैसा ही टेक्स्ट में लिखो जैसा बोला गया, कुछ और मत लिखो (कोई जवाब या समझाइश नहीं)। हिंदी हो तो देवनागरी में लिखो, अंग्रेज़ी शब्द Roman में। आवाज़ खाली हो तो कुछ मत लिखो." }, { inlineData: { mimeType: (mime || "audio/webm").split(";")[0], data } }] }] }),
         });
         const j = await r.json().catch(() => ({}));
         const text = j.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("").trim();

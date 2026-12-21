@@ -1,4 +1,24 @@
-{"name":"Mera AI Dost","short_name":"AI Dost","id":"./","start_url":"./","scope":"./","display":"standalone",
-"lang":"hi","background_color":"#101413","theme_color":"#101413",
-"icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},
-{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
+{
+ "name": "मेरा AI दोस्त",
+ "short_name": "AI दोस्त",
+ "id": "./",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "lang": "hi",
+ "background_color": "#13152e",
+ "theme_color": "#13152e",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ]
+}
