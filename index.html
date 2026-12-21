@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; worker-src 'self'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self' https://api.z.ai https://api.siliconflow.com https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.mistral.ai https://api.cerebras.ai https://router.huggingface.co">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; worker-src 'self'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self' https://personal-ai-website.godanimeindian.workers.dev https://api.z.ai https://api.siliconflow.com https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.mistral.ai https://api.cerebras.ai https://router.huggingface.co">
 <link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#171a2b">
 <title>Mera AI Dost</title>
 <style>
@@ -116,7 +116,15 @@ async function send(){
   if (!q || $("send").disabled) return;
   const first = $("pick").value;
   const order = [first,...Object.keys(P).filter(i=>i!==first)].filter(i=>get("key_"+i));
-  if (!order.length){ note("Pehle 🔑 Key dabao aur koi ek key daalo."); return }
+  if (!order.length){
+    try{
+      const r=await fetch("https://personal-ai-website.godanimeindian.workers.dev/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:hist.slice(-20)})});
+      const d=await r.json().catch(()=>({}));
+      if(r.ok&&d.reply){ hist.push({role:"assistant",content:d.reply}); put("hist",JSON.stringify(hist)); add("ai",d.reply); }
+      else note(d.error||"Jawab nahi aaya, thodi der baad try karo.");
+    }catch(e){ note("Net ki dikkat hai, phir try karo."); }
+    return;
+  }
   $("box").value = "";
   const mine = add(q,"user");
   $("send").disabled = $("clear").disabled = true;
@@ -170,7 +178,7 @@ $("gear").onclick = () => {
 $("clear").onclick = () => { if (confirm("Poori chat mita dein?")){ hist = []; put("chat",""); $("chat").textContent = "" } };
 $("send").onclick = send;
 for (const m of hist) add(m.content, m.role==="user" ? "user" : "ai");
-if (!hist.length) note("Namaste! 🔑 Key dabao, ek key daalo, phir baat shuru karo.");
+if (!hist.length) note("Namaste! Sawal likho, jawab milega. Apni key hai to 🔑 Key mein daal sakte ho.");
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body>
