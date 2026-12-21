@@ -166,7 +166,7 @@ export default {
         let r;
         try {
           r = await request(id, base, env[keyName], model, messages, true, web);
-          if (r.status === 400) r = await request(id, base, env[keyName], model, messages, false);
+          if (r.status === 400) r = await request(id, base, env[keyName], model, messages, false, false);
         } catch { last = id + " network"; continue; }
         if (!r.ok) { last = id + " " + r.status; continue; }
 

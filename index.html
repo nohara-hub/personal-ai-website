@@ -131,7 +131,7 @@ const P = {
  siliconflow:{n:"SiliconFlow",u:"https://api.siliconflow.com/v1/chat/completions",k:"https://cloud.siliconflow.com/account/ak",m:["Qwen/Qwen3-8B"],x:{enable_thinking:true}},
  hf:{n:"HuggingFace (limited free)",u:"https://router.huggingface.co/v1/chat/completions",k:"https://huggingface.co/settings/tokens",m:["openai/gpt-oss-120b"]}
 };
-const SYSTEM="You are 'Mera AI Dost'. Always reply in the user's language and script. Talk like a friend, in simple everyday language, and keep answers short. Do not say things like 'As an AI', skip filler intros, and do not overuse emojis.";
+const SYSTEM="You are 'Mera AI Dost'. Always reply in the user's language and script. Talk like a friend, in simple everyday language, and keep answers short. Tumhare plugins: Memory (yaad rakho bolne se yaad), Web search (menu se on), Custom instruction, voice sunna, photo/file, login se chat save. User pooche to ye batao. Do not say things like 'As an AI', skip filler intros, and do not overuse emojis.";
 const $=id=>document.getElementById(id);
 const get=(k,d="")=>{try{return localStorage.getItem(k)??d}catch{return d}};
 const put=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}};
