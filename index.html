@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.mistral.ai https://api.cerebras.ai https://router.huggingface.co https://api.z.ai">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.mistral.ai https://api.cerebras.ai https://router.huggingface.co https://api.z.ai https://models.github.ai https://api.siliconflow.com">
 <title>Mera AI Dost</title>
 <style>
 :root{color-scheme:dark;--bg:#171a2b;--card:#232842;--me:#f2b134;--tx:#f4f3fa;--dim:#aeb1cb}
@@ -48,6 +48,8 @@ const P = {
  openrouter:{n:"OpenRouter",u:"https://openrouter.ai/api/v1/chat/completions",k:"https://openrouter.ai/keys",m:["openrouter/free"]},
  cerebras:{n:"Cerebras (trial)",u:"https://api.cerebras.ai/v1/chat/completions",k:"https://cloud.cerebras.ai",m:["gpt-oss-120b"]},
  zai:{n:"GLM (Z.ai free)",u:"https://api.z.ai/api/paas/v4/chat/completions",k:"https://z.ai/manage-apikey/apikey-list",m:["glm-4.7-flash","glm-4.5-flash"]},
+ github:{n:"GitHub Models (free)",u:"https://models.github.ai/inference/chat/completions",k:"https://github.com/settings/tokens",m:["openai/gpt-4o-mini","openai/gpt-oss-120b"]},
+ silicon:{n:"SiliconFlow (free)",u:"https://api.siliconflow.com/v1/chat/completions",k:"https://cloud.siliconflow.com",m:["Qwen/Qwen3-8B","deepseek-ai/DeepSeek-R1"]},
  hf:{n:"HuggingFace (kam free)",u:"https://router.huggingface.co/v1/chat/completions",k:"https://huggingface.co/settings/tokens",m:["openai/gpt-oss-120b"]}
 };
 const $ = id => document.getElementById(id);
