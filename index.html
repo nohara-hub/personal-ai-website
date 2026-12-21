@@ -259,7 +259,7 @@ function paint(box,t,a,done){
  a=a.replace(/<(think|thought)>([\s\S]*?)(<\/\1>|$)/g,(_,x,s)=>{t+=s;return""});
  const open=box.querySelector("details")?.open??false;
  const head=done?"Soch liya":"Soch raha hai…";
- box.innerHTML=(t||!done?`<details${open?" open":""}><summary>${head}</summary><ul class="steps">${(t.split(/\n+/).map(x=>x.trim()).filter(Boolean).flatMap(x=>x.length>220?x.split(/(?<=[.!?।])\s+/):[x]).map(x=>`<li>${esc(x)}</li>`).join(""))||"<li>…</li>"}</ul></details>`:"")+(a?md(a):done?"":'<span class="dots"><i></i><i></i><i></i></span>');
+ box.innerHTML=(`<details${open?" open":""}><summary>${head}</summary><ul class="steps">${(t.split(/\n+/).map(x=>x.trim()).filter(Boolean).flatMap(x=>x.length>220?x.split(/(?<=[.!?।])\s+/):[x]).map(x=>`<li>${esc(x)}</li>`).join(""))||(done?"<li>Seedha jawab diya</li>":"<li>…</li>")}</ul></details>`:"")+(a?md(a):done?"":'<span class="dots"><i></i><i></i><i></i></span>');
  if(done){box.querySelectorAll("pre").forEach(p=>p.after(copyBtn(p.textContent,"copy")));const acts=el("div","acts");acts.append(copyBtn(a),speakBtn(a));box.append(acts)}
  return a;
 }
