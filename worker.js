@@ -13,7 +13,7 @@ const GEMINI_VOICES = ["Sulafat", "Achird", "Aoede", "Charon", "Kore", "Puck"];
 const GEMINI_STYLE = "Say this in a warm, natural, friendly voice like an Indian friend chatting. Clear Hindi, English words pronounced the Indian way, relaxed pace, not like a news reader: ";
 
 async function request(id, base, key, model, messages, think) {
-  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 25000);
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 10000);
   try { return await requestRaw(id, base, key, model, messages, think, ctl.signal); }
   finally { clearTimeout(timer); }
 }
