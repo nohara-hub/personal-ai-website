@@ -1,5 +1,5 @@
 // Sirf apni files cache. AI requests (POST / doosra origin) ko haath nahi lagate.
-const C = "dost-v16", F = ["./", "manifest.json", "icon-192.png", "icon-512.png", "guide.html", "privacy.html"];
+const C = "dost-v17", F = ["./", "manifest.json", "icon-192.png", "icon-512.png", "guide.html", "privacy.html"];
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => Promise.allSettled(F.map(f => c.add(f))))) });
 // sirf apne purane cache mitao, download hui awaaz wale cache nahi
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith("dost-") && n !== C).map(n => caches.delete(n)))).then(() => clients.claim())));
