@@ -27,11 +27,17 @@ button:disabled{opacity:.5}
 .row{display:flex;gap:8px;margin-top:8px}
 details{color:var(--dim);font-size:16px;margin-bottom:8px}
 #ad{text-align:center}
+#menu{position:fixed;inset:0 auto 0 0;width:min(82vw,320px);background:#1e2240;z-index:9;padding:14px;overflow-y:auto;box-shadow:4px 0 24px #0008}
+#menu button{width:100%;text-align:left;margin:6px 0}
+#menu h2{margin:4px 0 10px;font-size:22px}
+#shade{position:fixed;inset:0;background:#0009;z-index:8}
+.chatitem{display:flex;gap:6px}.chatitem button:first-child{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <header>
+  <button id="burger" aria-label="Menu">☰</button>
   <select id="pick" aria-label="AI chuno"></select>
   <button id="gear">🔑 Key</button>
   <button id="clear" aria-label="Chat mitao">🗑️</button>
@@ -44,6 +50,17 @@ details{color:var(--dim);font-size:16px;margin-bottom:8px}
   <textarea id="box" rows="1" placeholder="Yahan likho…"></textarea>
   <button id="send" class="main">Bhejo</button>
 </footer>
+<div id="shade" hidden></div>
+<nav id="menu" hidden>
+  <h2>Mera AI Dost</h2>
+  <button id="newchat" class="main">➕ Nayi chat</button>
+  <div id="chatlist"></div>
+  <button id="menukey">🔑 Apni key daalo</button>
+  <button id="install">📲 App install karo</button>
+  <button id="guide">📖 Guide / madad</button>
+  <button id="privacy">🔒 Privacy</button>
+  <button id="closemenu">⬅️ Band karo</button>
+</nav>
 <script>
 // x = thinking maangne ke extra settings
 const G="reasoning_effort", R={reasoning_format:"parsed",[G]:"medium"};
@@ -117,12 +134,17 @@ async function send(){
   const first = $("pick").value;
   const order = [first,...Object.keys(P).filter(i=>i!==first)].filter(i=>get("key_"+i));
   if (!order.length){
+    $("box").value = "";
+    add(q,"user");
+    const wait = note("Soch raha hoon…");
     try{
-      const r=await fetch("https://personal-ai-website.godanimeindian.workers.dev/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:hist.slice(-20)})});
+      const msgs=[{role:"system",content:"User ki bhasha aur lipi mein hi jawab do."},...hist.slice(-20),{role:"user",content:q}];
+      const r=await fetch("https://personal-ai-website.godanimeindian.workers.dev/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:msgs})});
       const d=await r.json().catch(()=>({}));
-      if(r.ok&&d.reply){ hist.push({role:"assistant",content:d.reply}); put("hist",JSON.stringify(hist)); add("ai",d.reply); }
+      wait.remove();
+      if(r.ok&&d.reply){ add(d.reply,"ai"); note("— "+(d.provider||"AI")+" · "+(d.model||"")); hist.push({role:"user",content:q},{role:"assistant",content:d.reply}); hist=hist.slice(-40); saveChat(); }
       else note(d.error||"Jawab nahi aaya, thodi der baad try karo.");
-    }catch(e){ note("Net ki dikkat hai, phir try karo."); }
+    }catch(e){ wait.remove(); note("Net ki dikkat hai, phir try karo."); }
     return;
   }
   $("box").value = "";
@@ -144,7 +166,7 @@ async function send(){
       } else add(a.text,"ai");
       note("— " + P[id].n + " · " + a.model);
       hist.push({role:"user",content:q},{role:"assistant",content:a.text});
-      hist = hist.slice(-40); put("chat",JSON.stringify(hist));
+      hist = hist.slice(-40); saveChat();
       ok = true; break;
     } catch(e) { note("⚠️ " + P[id].n + ": " + e.message) }
   }
@@ -179,6 +201,41 @@ $("clear").onclick = () => { if (confirm("Poori chat mita dein?")){ hist = []; p
 $("send").onclick = send;
 for (const m of hist) add(m.content, m.role==="user" ? "user" : "ai");
 if (!hist.length) note("Namaste! Sawal likho, jawab milega. Apni key hai to 🔑 Key mein daal sakte ho.");
+
+// ☰ menu, nayi chat, purani chats
+let chats=[]; try{ const c=JSON.parse(get("chats","[]")); if(Array.isArray(c)) chats=c }catch{}
+let curId=get("curId")||"";
+function saveChat(){
+  if(!hist.length) return;
+  if(!curId) curId=String(Date.now());
+  const title=(hist.find(m=>m.role==="user")?.content||"Chat").slice(0,40);
+  chats=[{id:curId,title,hist},...chats.filter(c=>c.id!==curId)].slice(0,30);
+  put("chats",JSON.stringify(chats)); put("curId",curId); put("chat",JSON.stringify(hist));
+  drawList();
+}
+function drawList(){
+  const box=$("chatlist"); box.textContent="";
+  for(const c of chats){
+    const row=document.createElement("div"); row.className="chatitem";
+    const b=document.createElement("button"); b.textContent="💬 "+c.title;
+    b.onclick=()=>{ curId=c.id; hist=c.hist||[]; put("curId",curId); put("chat",JSON.stringify(hist)); $("chat").textContent=""; for(const m of hist) add(m.content,m.role==="user"?"user":"ai"); toggleMenu(false); };
+    const d=document.createElement("button"); d.textContent="🗑️"; d.style.width="auto";
+    d.onclick=()=>{ chats=chats.filter(x=>x.id!==c.id); put("chats",JSON.stringify(chats)); drawList(); };
+    row.append(b,d); box.append(row);
+  }
+}
+function toggleMenu(open){ $("menu").hidden=!open; $("shade").hidden=!open; if(open) drawList(); }
+$("burger").onclick=()=>toggleMenu(true);
+$("closemenu").onclick=()=>toggleMenu(false);
+$("shade").onclick=()=>toggleMenu(false);
+$("newchat").onclick=()=>{ saveChat(); curId=""; hist=[]; put("curId",""); put("chat",""); $("chat").textContent=""; note("Nayi chat shuru. Sawal likho!"); toggleMenu(false); };
+$("menukey").onclick=()=>{ toggleMenu(false); if($("set").hidden) $("gear").click(); };
+$("guide").onclick=()=>{ toggleMenu(false); $("chat").hidden=false; $("set").hidden=true; note("Guide: Sawal likho, Bhejo dabao. Bina key ke bhi jawab milega. Apni key hai to ☰ menu se Key mein daalo, zyada models milenge. Upar se AI chun sakte ho."); };
+$("privacy").onclick=()=>{ toggleMenu(false); note("Privacy: Chat is phone mein save hoti hai. Bina apni key ke sawal humare Worker se hokar AI company ko jaata hai; key wahan chhupi rehti hai, website par nahi dikhti."); };
+let installPrompt=null;
+addEventListener("beforeinstallprompt",e=>{ e.preventDefault(); installPrompt=e; });
+$("install").onclick=async()=>{ if(installPrompt){ installPrompt.prompt(); } else note("Install: Browser ke ⋮ menu mein 'Add to Home screen' ya 'Install app' dabao."); toggleMenu(false); };
+drawList();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body>
