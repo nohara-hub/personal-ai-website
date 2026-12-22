@@ -674,7 +674,7 @@ function show({name,dom,desc,on,status,list,field,main,more=[],note}){
  det.append(btn("← Plugins",()=>mode(false)),head,el("p","",desc));
  if(list?.length){const b=el("div","tools");b.append(el("b","","What the AI can do"));for(const x of list)b.append(el("code","",x));det.append(b)}
  let inp;if(field){inp=el("input","");inp.type=field.secret?"password":"text";inp.placeholder=field.ph;inp.autocomplete="off";inp.setAttribute("aria-label",field.ph);det.append(inp)}
- const act=el("div","dact"),pb=btn(main.t,async()=>{pb.disabled=true;try{await main.f(inp?inp.value.trim():"")}finally{pb.disabled=false}});pb.className="primary";act.append(pb);
+ const act=el("div","dact"),pb=btn(main.t,async()=>{pb.disabled=true;try{await main.f(inp?inp.value.trim():"")}finally{pb.disabled=false}});pb.className="primary"+(name==="GitHub"&&!on?" ghconnect":"");act.append(pb);
  for(const m of more)act.append(btn(m.t,m.f));det.append(act);
  if(note)det.append(p(note));
  mode(true)}
@@ -698,7 +698,7 @@ function mcpDetail(i){const c=json("conns"),x=c[i];if(!x)return mode(false);open
 function dirDetail(e){const[n,d,u,dom]=e;openDetailFor=null;show({name:n,dom,desc:d+". No login needed.",on:false,main:{t:"Add",f:()=>addMcp(n,u,"")},note:"The server is asked for its tool list when you add it; if that fails, nothing is added."})}
 function openForm(){openDetailFor=null;show({name:"Custom connector",desc:"Any remote MCP server. Enter a name, then the URL, and a token below if the server needs login.",on:false,field:{ph:"MCP URL (https://...)"},main:{t:"Check karke jodo",f:async u=>{await addMcp(nm.value.trim()||"Custom",u,tk.value.trim())}},note:"The token (if any) is sent as a Bearer token and saved only on this device."});
  const nm=el("input",""),tk=el("input","");nm.placeholder="Naam";tk.placeholder="Access token (optional)";tk.type="password";tk.autocomplete="off";det.querySelector("input").before(nm);det.querySelector("input:last-of-type").after(tk)}
-const prow=(dom,n,d,on,f,status)=>{const it=el("div","it"),txt=el("span","",n);txt.append(p(d),p(status||(on?"Connected":"Not connected")));it.append(lg(dom,n),txt,el("span","chev",on?"✓":"›"));it.tabIndex=0;it.setAttribute("role","button");it.setAttribute("aria-label",n+", "+(status||(on?"connected":"not connected")));it.onclick=f;it.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();f()}};return it};
+const prow=(dom,n,d,on,f,status)=>{const it=el("button","it");it.type="button",txt=el("span","",n);txt.append(p(d),p(status||(on?"Connected":"Not connected")));it.append(lg(dom,n),txt,el("span","chev",on?"✓":"›"));it.tabIndex=0;it.setAttribute("role","button");it.setAttribute("aria-label",n+", "+(status||(on?"connected":"not connected")));it.addEventListener("click",e=>{e.preventDefault();f()});it.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();f()}};return it};
 const draw=()=>{out.textContent="";const q=search.value.toLowerCase(),groups={},hit=(...a)=>a.join(" ").toLowerCase().includes(q);
  for(const x of items){const[g,n,d,id]=x;if(!hit(n,d,g))continue;const on=isOn(x);(groups[on?"Installed":g]??=[]).push(prow(DOM[id],n,d,on,()=>builtin(x),id==="gh"?(on?"Connected"+(get("ghuser")?" as "+get("ghuser"):""):"Not connected"):(id==="weather"||id==="wiki")?"No account needed"+(on?" · Added":" · Not added"):(on?"Connected":"Not connected")))}
  json("conns").forEach((x,i)=>{if(!hit(x[0],x[1]))return;(groups.Installed??=[]).push(prow((()=>{try{return new URL(x[1]).hostname}catch{return""}})(),x[0],(x[2]||[]).length+" tools · MCP",true,()=>mcpDetail(i),"Connected"))});
@@ -721,7 +721,7 @@ document.head.append(el("style","",`.find{display:flex;gap:8px}.page .find input
 .lg{width:40px;height:40px;border-radius:11px;background:#fff;display:grid;place-items:center;flex:none;font-weight:700;font-size:18px;color:#06231b;overflow:hidden}.lg img{width:28px;height:28px}
 .it[role=button]{cursor:pointer}.it[role=button]:active,.it[role=button]:hover{background:rgba(255,255,255,.04)}.it>span:nth-child(2){flex:1;min-width:0}.chev{color:var(--d);font-size:22px;flex:none}
 .dhead{display:flex;gap:14px;align-items:center;margin:14px 0 6px}.dhead h2{margin:0}.dhead .lg{width:56px;height:56px;border-radius:15px}.dhead .lg img{width:40px;height:40px}
-.detail input{width:100%;box-sizing:border-box;margin:6px 0}.dact{display:flex;gap:10px;margin:14px 0}.dact button{flex:1;min-height:46px;border-radius:12px}.dact .primary{background:var(--a);color:var(--on);border:0;font-weight:700}.dact button:disabled{opacity:.6}
+.detail input{width:100%;box-sizing:border-box;margin:6px 0}.dact{display:flex;gap:10px;margin:14px 0}.dact button{flex:1;min-height:46px;border-radius:12px}.dact .primary{background:var(--a);color:var(--on);border:0;font-weight:700}.dact .ghconnect{background:#f5c518;color:#111;min-height:56px;font-size:19px;width:100%}button.it{width:100%;text-align:left;background:none}.dact button:disabled{opacity:.6}
 .tools{border:1px solid var(--l);border-radius:14px;padding:10px 14px;margin:10px 0;background:var(--s)}.tools code{display:block;margin-top:6px;font-size:13px;color:var(--d);overflow-wrap:anywhere}
 header .logo{width:32px;height:32px;border-radius:9px;flex:none}
 #empty img{border-radius:18px;margin-bottom:10px}#empty p{color:var(--d);margin:6px 0 18px}
