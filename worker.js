@@ -1,4 +1,4 @@
-// Orin backend. Keys SIRF Cloudflare Worker secrets mein. Code mein key kabhi nahi.
+// Orin backend. API keys live only in Cloudflare Worker secrets, never in code.
 const ALLOWED = ["https://nohara-hub.github.io", "https://personal-ai-website.godanimeindian.workers.dev"];
 const hits = new Map();
 const PROVIDERS = [
@@ -21,7 +21,7 @@ function requestRaw(id, base, key, model, messages, think, signal, web) {
   if (id === "gemini") return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`, {
     method: "POST", signal, headers: { "Content-Type": "application/json", "x-goog-api-key": key },
     body: JSON.stringify({
-      systemInstruction: { parts: [{ text: messages.filter(m => m.role === "system").map(m => m.content).join("\n") || "User ki bhasha mein jawab do." }] },
+      systemInstruction: { parts: [{ text: messages.filter(m => m.role === "system").map(m => m.content).join("\n") || "Reply in the user's language." }] },
       contents: messages.filter(m => m.role !== "system").map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }, ...(m.file?.data ? [{ inlineData: { mimeType: m.file.mime, data: m.file.data } }] : [])] })),
       ...(web && { tools: [{ google_search: {} }] }), generationConfig: { ...(think && { thinkingConfig: { includeThoughts: true, thinkingLevel: "medium" } }) },
       safetySettings: ["HARM_CATEGORY_HARASSMENT","HARM_CATEGORY_HATE_SPEECH","HARM_CATEGORY_SEXUALLY_EXPLICIT","HARM_CATEGORY_DANGEROUS_CONTENT"].map(category => ({ category, threshold: "BLOCK_NONE" })),
@@ -30,7 +30,7 @@ function requestRaw(id, base, key, model, messages, think, signal, web) {
   const extra = !think ? {} : model.startsWith("qwen/") ? { reasoning_format: "parsed", reasoning_effort: "medium" } : {};
   return fetch(base + "/chat/completions", {
     method: "POST", signal, headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
-    body: JSON.stringify({ model, messages: messages.map(m => ({ role: m.role, content: m.content + (m.file ? " [Photo/file is model ko nahi dikhti, user ko batao]" : "") })), stream: true, ...extra }),
+    body: JSON.stringify({ model, messages: messages.map(m => ({ role: m.role, content: m.content + (m.file ? " [The model cannot see the photo/file; tell the user]" : "") })), stream: true, ...extra }),
   });
 }
 
@@ -78,7 +78,7 @@ async function edgeTTS(text, voice) {
         chunks.push(buf.slice(2 + headLen));
       }
     });
-    ws.addEventListener("close", () => { if (!done) { done = true; clearTimeout(timer); reject(new Error("edge band ho gaya")); } });
+    ws.addEventListener("close", () => { if (!done) { done = true; clearTimeout(timer); reject(new Error("Edge voice connection closed")); } });
     ws.addEventListener("error", () => { if (!done) { done = true; clearTimeout(timer); reject(new Error("edge error")); } });
     const ts = new Date().toISOString();
     ws.send(`X-Timestamp:${ts}\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":false,"wordBoundaryEnabled":false},"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}`);
@@ -90,7 +90,7 @@ export default {
   async fetch(req, env, ctx) {
     const url0 = new URL(req.url), path = url0.pathname;
     if (path === "/api/github/login") {
-      if (!(env.GITHUB_CLIENT_ID||"Ov23lijpXWDWAoNapwnJ")) return new Response("GitHub app abhi nahi bana. Owner ko GitHub OAuth app banana hoga.", {status:503});
+      if (!(env.GITHUB_CLIENT_ID||"Ov23lijpXWDWAoNapwnJ")) return new Response("GitHub login is not set up yet. The site owner must create a GitHub OAuth app.", {status:503});
       const state = crypto.randomUUID();
       const u = "https://github.com/login/oauth/authorize?state=" + state + "&client_id=" + (env.GITHUB_CLIENT_ID||"Ov23lijpXWDWAoNapwnJ") + "&scope=repo%20read:user&redirect_uri=" + encodeURIComponent(url0.origin + "/api/github/callback");
       return new Response(null, { status: 302, headers: { Location: u, "Set-Cookie": `ghstate=${state}; HttpOnly; Secure; SameSite=Lax; Path=/api/github; Max-Age=600` } });
@@ -108,24 +108,24 @@ export default {
     const h = { "Access-Control-Allow-Origin": ALLOWED.includes(origin) ? origin : ALLOWED[0], "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "POST, OPTIONS", Vary: "Origin" };
     const fail = (error, status) => Response.json({ error }, { status, headers: h });
     const max = { "/api/chat": 10, "/api/tts": 30, "/api/stt": 10, "/api/mcp": 10, "/api/hook": 10 }[path];
-    if (!max) return fail("Nahi mila", 404);
+    if (!max) return fail("Not found", 404);
     if (req.method === "OPTIONS") return new Response(null, { headers: h });
     if (req.method !== "POST") return fail("POST only", 405);
-    if (!ALLOWED.includes(origin)) return fail("Ijazat nahi", 403);
+    if (!ALLOWED.includes(origin)) return fail("Not allowed", 403);
 
     const ip = req.headers.get("CF-Connecting-IP") || "x", now = Date.now(), bucket = ip + path;
     const list = (hits.get(bucket) || []).filter(t => now - t < 60000);
     if (hits.size > 5000) hits.clear();
     hits.set(bucket, [...list, now]);
-    if (list.length >= max || (path !== "/api/tts" && env.LIMIT && !(await env.LIMIT.limit({ key: bucket })).success)) return fail("Bahut tez bhej rahe ho, 1 minute ruko.", 429);
-    if (Number(req.headers.get("Content-Length") || 0) > 7500000) return fail("Bahut bada data", 413);
+    if (list.length >= max || (path !== "/api/tts" && env.LIMIT && !(await env.LIMIT.limit({ key: bucket })).success)) return fail("You are sending too fast. Wait a minute.", 429);
+    if (Number(req.headers.get("Content-Length") || 0) > 7500000) return fail("Request too large", 413);
 
     // Poori site ka daily cap: KV binding USAGE ho tabhi (approximate)
     if (env.USAGE) {
       const day = "d:" + new Date().toISOString().slice(0, 10), n = Number(await env.USAGE.get(day)) || 0;
-      if (n >= Number(env.DAILY_LIMIT || 1000)) return fail("Aaj ki free limit khatam. Kal try karo.", 429);
+      if (n >= Number(env.DAILY_LIMIT || 1000)) return fail("Today's free limit is used up. Try again tomorrow.", 429);
       const who = day + ":" + ip, mine = Number(await env.USAGE.get(who)) || 0;
-      if (mine >= Number(env.USER_DAILY_LIMIT || 200)) return fail("Tumhari aaj ki limit khatam. Kal try karo.", 429);
+      if (mine >= Number(env.USER_DAILY_LIMIT || 200)) return fail("You have reached today's limit. Try again tomorrow.", 429);
       ctx.waitUntil(Promise.all([[day, n], [who, mine]].map(([k, v]) => env.USAGE.put(k, String(v + 1), { expirationTtl: 172800 }))).catch(() => {}));
     }
     if (path === "/api/hook") { // sirf Slack webhook aur Notion search, koi aur URL nahi
@@ -134,7 +134,7 @@ export default {
       try {
         if (kind === "slack" && /^https:\/\/hooks\.slack\.com\/services\/[\w/]+$/.test(s)) {
           const r = await fetch(s, { method: "POST", redirect: "manual", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: t.replace(/&/g, "&amp;").replace(/</g, "&lt;") }) });
-          return r.ok ? Response.json({ result: "Message bhej diya" }, { headers: h }) : fail("Slack " + r.status, 502);
+          return r.ok ? Response.json({ result: "Message sent" }, { headers: h }) : fail("Slack " + r.status, 502);
         }
         if (kind === "notion" && s) {
           const r = await fetch("https://api.notion.com/v1/search", { method: "POST", headers: { Authorization: "Bearer " + s, "Notion-Version": "2022-06-28", "Content-Type": "application/json" }, body: JSON.stringify({ query: t, page_size: 10 }) });
@@ -142,14 +142,16 @@ export default {
           const d = await r.json();
           return Response.json({ result: d.results.map(p => ({ title: (p.title || Object.values(p.properties || {}).find(v => v.type === "title")?.title || []).map(x => x.plain_text).join(""), url: p.url })) }, { headers: h });
         }
-        return fail("Galat connector data", 400);
-      } catch { return fail("Connector tak nahi pahunch paye", 502); }
+        return fail("Invalid connector data", 400);
+      } catch { return fail("Could not reach the connector", 502); }
     }
     if (path === "/api/mcp") {
       try {
-        const { url, tool, args } = await req.json();
-        if (new URL(url).protocol !== "https:") return fail("Sirf https URL", 400);
-        return Response.json(await mcp(url, tool, args), { headers: h });
+        const { url, tool, args, token } = await req.json();
+        const u = new URL(url), hn = u.hostname.toLowerCase();
+        if (u.protocol !== "https:") return fail("Only https URLs are allowed", 400);
+        if (hn === "localhost" || /^[\d.]+$/.test(hn) || hn.includes(":") || /\.(local|internal|localhost)$/.test(hn) || !hn.includes(".")) return fail("This address is not allowed", 400);
+        return Response.json(await mcp(url, tool, args, token), { headers: h });
       } catch (e) { return fail(String(e.message || "MCP error").slice(0, 200), 502); }
     }
     if (path === "/api/tts") {
@@ -196,17 +198,17 @@ export default {
       return Response.json({ error: "stt fail" }, { status: 502, headers: h });
     }
     const raw = await req.text();
-    if (raw.length > 7000000) return fail("Chat bahut lambi hai, nayi chat shuru karo.", 413);
+    if (raw.length > 7000000) return fail("This chat is too long. Start a new chat.", 413);
     let messages, web=false;
     try {
       const body=JSON.parse(raw); web=!!body.web; messages = body.messages
         .filter(m => ["system", "user", "assistant"].includes(m.role) && typeof m.content === "string")
         .map(m => m.file?.data && m.file.data.length < 6000000 ? m : { role: m.role, content: m.content });
       messages = [...messages.filter(m => m.role === "system").slice(0, 1), ...messages.filter(m => m.role !== "system").slice(-21)];
-    } catch { return fail("Galat data", 400); }
-    if (!messages.length) return fail("Message khali hai", 400);
+    } catch { return fail("Invalid data", 400); }
+    if (!messages.length) return fail("Message is empty", 400);
 
-    let last = "koi key set nahi";
+    let last = "no key set";
     for (const [id, keyName, base, models] of PROVIDERS) {
       if (!env[keyName]) continue;
       for (const model of models) {
@@ -244,13 +246,13 @@ export default {
                 if (t || a) await out({ t, a });
               }
             }
-          } catch { await out({ e: "Jawab beech mein ruk gaya" }).catch(() => {}); }
+          } catch { await out({ e: "The reply stopped midway" }).catch(() => {}); }
           await w.close().catch(() => {});
         })());
         return new Response(readable, { headers: { ...h, "Content-Type": "text/event-stream", "Cache-Control": "no-store" } });
       }
     }
-    return fail("Jawab nahi aaya (" + last + ")", 502);
+    return fail("No reply received (" + last + ")", 502);
   },
 };
 
@@ -265,24 +267,24 @@ function pcmToWav(pcm, rate) {
   return buf;
 }
 
-async function mcp(url, tool, args) {
+async function mcp(url, tool, args, token) {
   let session;
   const signal = AbortSignal.timeout(10000);
   const rpc = async (method, params, id) => {
     const r = await fetch(url, { method: "POST", signal, redirect: "manual",
-      headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...(session && { "Mcp-Session-Id": session }) },
+      headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...(token && { Authorization: "Bearer " + String(token).slice(0, 600) }), ...(session && { "Mcp-Session-Id": session }) },
       body: JSON.stringify({ jsonrpc: "2.0", method, params, ...(id && { id }) }) });
-    if (!r.ok) throw new Error("Server ne " + r.status + " diya");
+    if (!r.ok) throw new Error("The server returned " + r.status);
     session = r.headers.get("Mcp-Session-Id") || session;
     if (!id) return;
     const text = await r.text();
     const msg = (r.headers.get("Content-Type") || "").includes("event-stream")
       ? text.split("\n").filter(l => l.startsWith("data:")).map(l => JSON.parse(l.slice(5))).find(j => j.id === id)
       : JSON.parse(text);
-    if (!msg?.result) throw new Error(msg?.error?.message || "Galat MCP jawab");
+    if (!msg?.result) throw new Error(msg?.error?.message || "Invalid MCP response");
     return msg.result;
   };
-  await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "mera-ai-dost", version: "1" } }, 1);
+  await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "orin", version: "1" } }, 1);
   await rpc("notifications/initialized");
   if (tool) return { result: JSON.stringify(await rpc("tools/call", { name: String(tool), arguments: args || {} }, 2)).slice(0, 8000) };
   return { tools: (await rpc("tools/list", {}, 2)).tools.slice(0, 40).map(t => (String(t.name) + "(" + Object.keys(t.inputSchema?.properties || {}).join(",") + ")").slice(0, 200)) };

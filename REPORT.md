@@ -29,3 +29,8 @@ Syntax + 9 automated tests (mock backend + jsdom UI). NAHI hue: asli browser/mob
 - Per-model manual picker nahi (provider picker hai).
 - Daily cap KV ke bina band; KV count approximate. Apni API key wale messages server limit mein nahi aate.
 - Photo upload browser se nahi hua, isliye screenshot description se kaam hua hai; asli photos Claude ko nahi mili.
+
+## Round 5: Orin
+- Renamed to Orin everywhere (title, manifest, header, sidebar, prompts, README). New ring logo (icon.svg + 4 PNGs).
+- Whole interface, messages and worker errors are now English. The AI itself still replies in the user's language.
+- Not translated: code comments, and the older server.py. app.html now just redirects to the main page.
