@@ -617,7 +617,7 @@ const row=(title,...kids)=>{const sub=el("section","page");sub.hidden=true;
 const lab=id=>$(id).closest("label"),links=pg.querySelectorAll("a"),who=p(""),use=p(""),sto=p("");
 row("Account",who);
 row("Switch account",p("Log out, then log in with another Gmail or email."),btn("Switch account",()=>{if(!sbUser)return notice("Log in first");logout()}));
-row("Customize",$("custom"),lab("plugmem"),$("memlist"),btn("Open connectors",()=>{closePages();window.__backTo="pg-settings";$("pg-conn").hidden=false;search.value="";mode(false)}));
+row("Customize",$("custom"),lab("plugmem"),$("memlist"),btn("Open connectors",()=>{closePages();window.__backTo="pg-settings";$("pg-conn").hidden=false;search.value="";tab="avail";mode(false)}));
 row("General",$("theme"),$("install"),$("keys"));
 row("Usage and limits",use);
 row("Notifications",p("Send the reply when the app is in the background."),btn("Allow notifications",async()=>{const r=window.Notification?await Notification.requestPermission():"unsupported";put("notify",r==="granted"?"1":"");notice(r==="granted"?"Notifications on":"Permission not granted ("+r+")")}),btn("Turn off",()=>{put("notify","");notice("Notifications off")}));
@@ -691,7 +691,7 @@ function dirDetail(e){const[n,d,u,dom]=e;openDetailFor=null;show({name:n,dom,des
 function openForm(){openDetailFor=null;show({name:"Custom connector",desc:"Any remote MCP server. Enter a name, then the URL.",on:false,field:{ph:"MCP URL (https://...)"},main:{t:"Check karke jodo",f:async u=>{await addMcp(nm.value.trim()||"Custom",u,"")}},note:"No token needed. The server is checked before adding."});
  const nm=el("input","");nm.placeholder="Naam";det.querySelector("input").before(nm)}
 const prow=(dom,n,d,on,f)=>{const it=el("button","it");it.type="button";const txt=el("span","",n);txt.append(p(d));const act=el("span","cact",on?"View":"Connect");it.append(lg(dom,n),txt,act);it.setAttribute("aria-label",n+", "+(on?"connected, view":"connect"));it.addEventListener("click",e=>{e.preventDefault();f()});return it};
-let tab2=0;
+let tab="avail";const ctabs=el("div","ctabs");const tA=btn("Available",()=>{tab="avail";draw()}),tC=btn("Connected",()=>{tab="conn";draw()});ctabs.append(tA,tC);
 const draw=()=>{tA.className=tab==="avail"?"on":"";tC.className=tab==="conn"?"on":"";out.textContent="";const q=search.value.toLowerCase(),groups={},hit=(...a)=>a.join(" ").toLowerCase().includes(q);
  for(const x of items){const[g,n,d,id]=x;if(!hit(n,d,g))continue;const on=isOn(x);if(tab==="conn"&&!on)continue;(groups[g]??=[]).push(prow(DOM[id],n,d,on,()=>builtin(x)))}
  json("conns").forEach((x,i)=>{if(!hit(x[0],x[1]))return;(groups.Productivity??=[]).push(prow((()=>{try{return new URL(x[1]).hostname}catch{return""}})(),x[0],(x[2]||[]).length+" tools · MCP",true,()=>mcpDetail(i)))});
@@ -703,11 +703,11 @@ search.oninput=draw;
 [...conn.children].slice(1).forEach(e=>e.hidden=true);
 const skills=[...$("pg-skills").children].slice(2);skills.forEach(e=>{if(e.id!=="skills")e.hidden=true});
 const sh=el("h3","","Skills");listParts=[sh,...skills.filter(e=>e.id==="skills")];
-const ph=el("h2","","Connectors"),wapas=conn.children[0];conn.append(ph,top,menuBox,out,det,sh,...skills);window.__plugHead=[ph,wapas];
+const ph=el("h2","","Plugins / Connectors"),wapas=conn.children[0];conn.append(ph,ctabs,top,menuBox,out,det,sh,...skills);window.__plugHead=[ph,wapas];
 draw();
 document.querySelector('[data-page="skills"]').hidden=true;
-document.querySelector('[data-page="conn"]').textContent="Connectors";
-document.querySelectorAll('[data-page="conn"]').forEach(b=>b.addEventListener("click",()=>{window.__backTo=null;search.value="";mode(false)}));
+document.querySelectorAll('[data-page="conn"]').forEach(b=>b.textContent="Plugins / Connectors");
+document.querySelectorAll('[data-page="conn"]').forEach(b=>b.addEventListener("click",()=>{window.__backTo=null;search.value="";tab="avail";mode(false)}));
 $("pg-conn").querySelector("[data-close]").onclick=()=>{closePages();if(window.__backTo){$(window.__backTo).hidden=false;window.__backTo=null}};
 $("set").querySelector("button").onclick=()=>{view(false);closePages();$("pg-settings").hidden=false};
 document.head.append(el("style","",`.find{display:flex;gap:8px}.page .find input{flex:1;min-width:0}.page .find button{font-size:22px;flex:none}.page .set>button{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--l);border-radius:0}.page .set>button:first-child{border:0}
