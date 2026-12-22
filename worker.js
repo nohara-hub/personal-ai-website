@@ -1,4 +1,4 @@
-// Mera AI Dost backend. Keys SIRF Cloudflare Worker secrets mein. Code mein key kabhi nahi.
+// Orin backend. Keys SIRF Cloudflare Worker secrets mein. Code mein key kabhi nahi.
 const ALLOWED = ["https://nohara-hub.github.io", "https://personal-ai-website.godanimeindian.workers.dev"];
 const hits = new Map();
 const PROVIDERS = [

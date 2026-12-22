@@ -7,9 +7,9 @@
 <script type="importmap">{"imports":{"onnxruntime-web/wasm":"https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/esm/ort.wasm.min.js"}}</script>
 <script>if(location.hash.includes("ghtoken=")){const tk=decodeURIComponent(location.hash.split("ghtoken=")[1].split("&")[0]);localStorage.setItem("ghtoken",tk);history.replaceState(null,"","/");fetch("https://api.github.com/user",{headers:{Authorization:"Bearer "+tk}}).then(r=>r.json()).then(u=>{localStorage.setItem("ghuser",u.login||"");alert("GitHub jud gaya: "+(u.login||""))})}
 </script>
-<title>Mera AI Dost — AI chat in Hindi and Hinglish</title>
+<title>Orin — AI chat in Hindi and Hinglish</title>
 <meta name="description" content="Ask in Hindi or Hinglish, by typing or speaking. Free AI chat you can install on your phone.">
-<meta property="og:title" content="Mera AI Dost"><meta property="og:description" content="Free AI chat in Hindi and Hinglish">
+<meta property="og:title" content="Orin"><meta property="og:description" content="Free AI chat in Hindi and Hinglish">
 <link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#101413">
 <style>
@@ -109,7 +109,7 @@ body{height:100dvh}main,#set{min-height:0}
 </div></footer>
 <div id="shade" hidden></div>
 <nav id="menu" hidden>
-<div id="profile"><img src="icon-192.png" alt="">Mera AI Dost</div>
+<div id="profile"><img src="icon-192.png" alt="">Orin</div>
 <button id="newside">＋ Nayi chat</button>
 <button data-page="agents">Agents</button><button data-page="skills">Skills</button><button data-page="kb">Knowledge base</button><button data-page="conn">Connectors</button><hr><small>Recent chats</small><div id="list"></div>
 <div id="authbar"><span id="avatar" aria-hidden="true">?</span><span id="authwho">Login nahi hai</span><button data-page="settings">Settings</button><button id="glogin">Gmail</button><button id="login">Email code</button></div></nav>
@@ -141,7 +141,7 @@ const P = {
  siliconflow:{n:"SiliconFlow",u:"https://api.siliconflow.com/v1/chat/completions",k:"https://cloud.siliconflow.com/account/ak",m:["Qwen/Qwen3-8B"],x:{enable_thinking:true}},
  hf:{n:"HuggingFace (limited free)",u:"https://router.huggingface.co/v1/chat/completions",k:"https://huggingface.co/settings/tokens",m:["openai/gpt-oss-120b"]}
 };
-const SYSTEM="You are 'Mera AI Dost'. Always reply in the user's language and script. Do NOT talk like a friend. Be sharp, direct and analytical like a strong professional: catch the user's mistake first, give reason and better way, no soft filler, no flattery. Keep answers tight but complete. Be direct and frank: if the user is wrong or a plan has a flaw, say so first with the reason and a better way. No flattery. Say when you are unsure. Never claim you did something you did not do. Do not say things like 'As an AI', skip filler intros, and do not overuse emojis.";
+const SYSTEM="You are 'Orin'. Always reply in the user's language and script. Do NOT talk like a friend. Be sharp, direct and analytical like a strong professional: catch the user's mistake first, give reason and better way, no soft filler, no flattery. Keep answers tight but complete. Be direct and frank: if the user is wrong or a plan has a flaw, say so first with the reason and a better way. No flattery. Say when you are unsure. Never claim you did something you did not do. Do not say things like 'As an AI', skip filler intros, and do not overuse emojis.";
 const $=id=>document.getElementById(id);
 const get=(k,d="")=>{try{return localStorage.getItem(k)??d}catch{return d}};
 const put=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}};
@@ -393,7 +393,7 @@ async function send(){
   if(get("autospeak")==="1")box.querySelector(".say").click();
   hist.push({role:"user",content:q+(sent?" [file: "+sent.name+"]":"")},{role:"assistant",content:shown,think:t.slice(0,3000)});hist=hist.slice(-40);save();runTool(shown);
   const u=JSON.parse(get("use","{}")),day=new Date().toLocaleDateString("en-CA");put("use",JSON.stringify({d:day,n:(u.d===day?u.n:0)+1}));
-  if(document.hidden&&get("notify")&&window.Notification?.permission==="granted")navigator.serviceWorker?.ready.then(r=>r.showNotification("Mera AI Dost",{body:"Jawab taiyar hai"}));
+  if(document.hidden&&get("notify")&&window.Notification?.permission==="granted")navigator.serviceWorker?.ready.then(r=>r.showNotification("Orin",{body:"Jawab taiyar hai"}));
  }else{box.className="err";box.textContent=ctl.signal.aborted?"Stopped.":error||"No reply received.";$("box").value=q;grow()}
 }
 let mem=[];try{mem=JSON.parse(get("mem")||"[]")}catch{}
