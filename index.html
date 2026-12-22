@@ -668,9 +668,9 @@ for(const[t,id]of[["Write a skill","addskill"],["Upload a skill file","skillfile
 let listParts=[];
 const mode=detail=>{det.hidden=!detail;(window.__plugHead||[]).forEach(e=>e.hidden=detail);[top,menuBox,out,...listParts].forEach(e=>e.hidden=detail||(e===menuBox&&menuBox.hidden));if(!detail)draw();conn.scrollTop=0;window.scrollTo(0,0)};
 // Ek detail screen: logo, naam, kya karta hai, field, buttons
-function show({name,dom,desc,on,list,field,main,more=[],note}){
+function show({name,dom,desc,on,status,list,field,main,more=[],note}){
  det.textContent="";
- const head=el("div","dhead");const t=el("div","");t.append(el("h2","",name),p(on?"Connected":"Not connected"));head.append(lg(dom,name),t);
+ const head=el("div","dhead");const t=el("div","");t.append(el("h2","",name),p(status||(on?"Connected":"Not connected")));head.append(lg(dom,name),t);
  det.append(btn("← Plugins",()=>mode(false)),head,el("p","",desc));
  if(list?.length){const b=el("div","tools");b.append(el("b","","What the AI can do"));for(const x of list)b.append(el("code","",x));det.append(b)}
  let inp;if(field){inp=el("input","");inp.type=field.secret?"password":"text";inp.placeholder=field.ph;inp.autocomplete="off";inp.setAttribute("aria-label",field.ph);det.append(inp)}
@@ -680,8 +680,8 @@ function show({name,dom,desc,on,list,field,main,more=[],note}){
  mode(true)}
 const refresh=()=>{draw();openDetailFor&&openDetailFor()};let openDetailFor=null;
 function builtin(x){const[g,n,d,id,tl,ask,ok]=x,on=isOn(x);openDetailFor=()=>builtin(x);
- const f={name:n,dom:DOM[id],desc:d+".",on,list:[tl]};
- if(id==="gh"){f.main={t:on?"Disconnect":"Connect GitHub",f:()=>{if(!on){location.href="https://personal-ai-website.godanimeindian.workers.dev/api/github/login";return}put("ghtoken","");put("ghuser","");notice("GitHub hata diya");builtin(x);draw()}};f.note="A GitHub login screen will open. The token stays on this device. The AI asks you before running any tool."}
+ const f={name:n,dom:DOM[id],desc:d+".",on,list:[tl],status:id==="gh"?(on?"Connected"+(get("ghuser")?" as "+get("ghuser"):""):"Not connected"):(id==="weather"||id==="wiki")?"No account needed"+(on?" · Added":" · Not added"):(on?"Connected":"Not connected")};
+ if(id==="gh"){f.main={t:on?"Disconnect / Remove":"Connect / Install",f:()=>{if(!on){location.href="https://personal-ai-website.godanimeindian.workers.dev/api/github/login";return}put("ghtoken","");put("ghuser","");put("inst",JSON.stringify(have().filter(i=>i!=="gh")));notice("GitHub disconnected. Press Connect / Install to reconnect.");builtin(x);draw()}};f.note=on?"Connected. Disconnect / Remove clears your GitHub account from this device; you can Connect / Install again anytime.":"Not connected. Connect / Install opens the GitHub login screen. The token stays on this device. The AI asks you before running any tool."}
  else if(ask){f.field=on?null:{ph:ask,secret:true};f.main={t:on?"Remove":"Connect",f:v=>{if(on)put("c_"+id,"");else{if(!ok.test(v))return notice("That format is not valid");put("c_"+id,v)}notice(on?"Hata diya":"Connected");builtin(x);draw()}};f.note="This key is saved only on this device."}
  else{f.main={t:on?"Remove":"Add",f:()=>{put("inst",JSON.stringify(on?have().filter(i=>i!==id):[...have(),id]));notice(on?"Hata diya":"Added");builtin(x);draw()}};f.note="Once added, the AI will ask your permission before using it."}
  show(f)}
@@ -698,12 +698,12 @@ function mcpDetail(i){const c=json("conns"),x=c[i];if(!x)return mode(false);open
 function dirDetail(e){const[n,d,u,dom]=e;openDetailFor=null;show({name:n,dom,desc:d+". No login needed.",on:false,main:{t:"Add",f:()=>addMcp(n,u,"")},note:"The server is asked for its tool list when you add it; if that fails, nothing is added."})}
 function openForm(){openDetailFor=null;show({name:"Custom connector",desc:"Any remote MCP server. Enter a name, then the URL, and a token below if the server needs login.",on:false,field:{ph:"MCP URL (https://...)"},main:{t:"Check karke jodo",f:async u=>{await addMcp(nm.value.trim()||"Custom",u,tk.value.trim())}},note:"The token (if any) is sent as a Bearer token and saved only on this device."});
  const nm=el("input",""),tk=el("input","");nm.placeholder="Naam";tk.placeholder="Access token (optional)";tk.type="password";tk.autocomplete="off";det.querySelector("input").before(nm);det.querySelector("input:last-of-type").after(tk)}
-const prow=(dom,n,d,on,f)=>{const it=el("div","it"),txt=el("span","",n);txt.append(p(d));it.append(lg(dom,n),txt,el("span","chev",on?"✓":"›"));it.tabIndex=0;it.setAttribute("role","button");it.setAttribute("aria-label",n+(on?", connected":""));it.onclick=f;it.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();f()}};return it};
+const prow=(dom,n,d,on,f,status)=>{const it=el("div","it"),txt=el("span","",n);txt.append(p(d),p(status||(on?"Connected":"Not connected")));it.append(lg(dom,n),txt,el("span","chev",on?"✓":"›"));it.tabIndex=0;it.setAttribute("role","button");it.setAttribute("aria-label",n+", "+(status||(on?"connected":"not connected")));it.onclick=f;it.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();f()}};return it};
 const draw=()=>{out.textContent="";const q=search.value.toLowerCase(),groups={},hit=(...a)=>a.join(" ").toLowerCase().includes(q);
- for(const x of items){const[g,n,d,id]=x;if(!hit(n,d,g))continue;const on=isOn(x);(groups[on?"Installed":g]??=[]).push(prow(DOM[id],n,d,on,()=>builtin(x)))}
- json("conns").forEach((x,i)=>{if(!hit(x[0],x[1]))return;(groups.Installed??=[]).push(prow((()=>{try{return new URL(x[1]).hostname}catch{return""}})(),x[0],(x[2]||[]).length+" tools · MCP",true,()=>mcpDetail(i)))});
+ for(const x of items){const[g,n,d,id]=x;if(!hit(n,d,g))continue;const on=isOn(x);(groups[on?"Installed":g]??=[]).push(prow(DOM[id],n,d,on,()=>builtin(x),id==="gh"?(on?"Connected"+(get("ghuser")?" as "+get("ghuser"):""):"Not connected"):(id==="weather"||id==="wiki")?"No account needed"+(on?" · Added":" · Not added"):(on?"Connected":"Not connected")))}
+ json("conns").forEach((x,i)=>{if(!hit(x[0],x[1]))return;(groups.Installed??=[]).push(prow((()=>{try{return new URL(x[1]).hostname}catch{return""}})(),x[0],(x[2]||[]).length+" tools · MCP",true,()=>mcpDetail(i),"Connected"))});
  const have2=new Set(json("conns").map(x=>x[1]));
- for(const e of DIR){if(have2.has(e[2])||!hit(e[0],e[1]))continue;(groups["MCP directory"]??=[]).push(prow(e[3],e[0],e[1],false,()=>dirDetail(e)))}
+ for(const e of DIR){if(have2.has(e[2])||!hit(e[0],e[1]))continue;(groups["MCP directory"]??=[]).push(prow(e[3],e[0],e[1],false,()=>dirDetail(e),"No account needed"))}
  for(const g of["Installed","Developer","Communication","Productivity","Research","Media","MCP directory"])if(groups[g]){const s=el("div","set");s.append(...groups[g]);out.append(el("h3","",g),s)}
  if(!out.firstChild)out.append(p("No plugin with that name. Use + to add your own connector."))};
 search.oninput=draw;
