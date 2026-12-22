@@ -337,7 +337,8 @@ async function runTool(text){
   if(!confirm("The AI wants to run this tool. The result will be sent to the AI provider.\n\n"+name+" "+JSON.stringify(args).slice(0,1500))){depth=0;return notice("Tool cancelled")}
   const gh=async(p,o={})=>{const r=await fetch("https://api.github.com"+p,{...o,headers:{Authorization:"Bearer "+get("ghtoken"),Accept:"application/vnd.github+json"}});if(!r.ok)throw Error("GitHub "+r.status);return r.json()};
   const repo=()=>{if(!/^[\w.-]+\/[\w.-]+$/.test(args.repo))throw Error("Invalid repo");return"/repos/"+args.repo};
-  if(name==="gh_repos")out=(await gh("/user/repos?sort=updated&per_page=30")).map(r=>r.full_name);
+  if(name.startsWith("gh_")&&!get("ghtoken"))throw Error("GitHub is not connected. Open Plugins and press Connect on GitHub.");
+  else if(name==="gh_repos")out=(await gh("/user/repos?sort=updated&per_page=30")).map(r=>r.full_name);
   else if(name==="gh_read"){const path=String(args.path||"");if(path.split("/").includes(".."))throw Error("Invalid path");const d=await gh(repo()+"/contents/"+path.split("/").map(encodeURIComponent).join("/"));out=Array.isArray(d)?d.map(x=>x.path):new TextDecoder().decode(Uint8Array.from(atob(d.content.replace(/\n/g,"")),c=>c.charCodeAt(0)))}
   else if(name==="gh_issue")out=(await gh(repo()+"/issues",{method:"POST",body:JSON.stringify({title:args.title,body:args.body})})).html_url;
   else if(name==="mcp"){const c=json("conns").find(c=>c[0]===args.server);if(!c)throw Error("Connector not found");const r=await fetch(API.replace("/api/chat","/api/mcp"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:c[1],tool:args.tool,args:args.args||{},token:c[3]||""})}),d=await r.json();if(!r.ok)throw Error(d.error);out=d.result}
@@ -608,11 +609,19 @@ const logout=()=>{if(!confirm("Log out? Chats on this device will be removed. Sy
 const off=()=>"Not available yet. ";
 // Settings: ek grouped list
 const pg=$("pg-settings"),list=el("div","set");
-const row=(title,...kids)=>{const d=el("details",""),s=el("summary","",title),b=el("div","");b.append(...kids);d.append(s,b);list.append(d);return d};
+const refreshSet=()=>{who.textContent=sbUser?"Login: "+(sbUser.user?.email||""):"Not logged in. Use Google or Email login from the menu.";
+ const u=JSON.parse(get("use","{}"));use.textContent="Today from this device: "+(u.d===today()?u.n:0)+" messages. Server limit: 10 chats per minute; the daily limit is set by the site owner.";
+ let n=0;try{for(const k in localStorage)n+=(localStorage[k]?.length||0)}catch{}sto.textContent="This browser holds about "+Math.ceil(n/1024)+" KB data."};
+// Har category apna alag page: Settings -> category page -> Back se Settings
+const row=(title,...kids)=>{const sub=el("section","page");sub.hidden=true;
+ const back=btn("← Settings",()=>{closePages();pg.hidden=false;pg.scrollTop=0});
+ const body=el("div","setbody");body.append(...kids);sub.append(back,el("h2","",title),body);document.body.append(sub);
+ const it=el("button","setrow",title);it.append(el("span","chev","›"));
+ it.onclick=()=>{refreshSet();closePages();sub.hidden=false;sub.scrollTop=0};list.append(it);return sub};
 const lab=id=>$(id).closest("label"),links=pg.querySelectorAll("a"),who=p(""),use=p(""),sto=p("");
 row("Account",who);
 row("Switch account",p("Log out, then log in with another Gmail or email."),btn("Switch account",()=>{if(!sbUser)return notice("Log in first");logout()}));
-row("Customize",$("custom"),lab("plugmem"),$("memlist"),btn("Open plugins",()=>{closePages();$("pg-conn").hidden=false}));
+row("Customize",$("custom"),lab("plugmem"),$("memlist"),btn("Open plugins",()=>{closePages();window.__backTo="pg-settings";$("pg-conn").hidden=false;search.value="";mode(false)}));
 row("General",$("theme"),$("install"),$("keys"));
 row("Usage and limits",use);
 row("Notifications",p("Send the reply when the app is in the background."),btn("Allow notifications",async()=>{const r=window.Notification?await Notification.requestPermission():"unsupported";put("notify",r==="granted"?"1":"");notice(r==="granted"?"Notifications on":"Permission not granted ("+r+")")}),btn("Turn off",()=>{put("notify","");notice("Notifications off")}));
@@ -625,10 +634,8 @@ row("History and data",btn("Export chats",()=>{const a=el("a","");a.href=URL.cre
 row("Search settings",lab("plugweb"));
 if(links[0])row("Help",links[0]);
 pg.append(list);
-list.addEventListener("toggle",()=>{who.textContent=sbUser?"Login: "+(sbUser.user?.email||""):"Not logged in. Use Google or Email login from the menu.";
- const u=JSON.parse(get("use","{}"));use.textContent="Today from this device: "+(u.d===today()?u.n:0)+" messages. Server limit: 10 chats per minute; the daily limit is set by the site owner.";
- let n=0;try{for(const k in localStorage)n+=(localStorage[k]?.length||0)}catch{}sto.textContent="This browser holds about "+Math.ceil(n/1024)+" KB data."},true);
 // Plugins
+if(get("inst")==="")put("inst",JSON.stringify(["weather","wiki"]));
 const have=()=>json("inst");
 const DOM={gh:"github.com",gmail:"mail.google.com",outlook:"outlook.com",slack:"slack.com",discord:"discord.com",calendar:"calendar.google.com",notion:"notion.so",weather:"open-meteo.com",wiki:"wikipedia.org",spotify:"spotify.com"};
 const items=[
@@ -707,7 +714,9 @@ const ph=el("h2","","Plugins"),wapas=conn.children[0];conn.append(ph,top,menuBox
 draw();
 document.querySelector('[data-page="skills"]').hidden=true;
 document.querySelector('[data-page="conn"]').textContent="Plugins";
-document.querySelectorAll('[data-page="conn"]').forEach(b=>b.addEventListener("click",()=>{search.value="";mode(false)}));
+document.querySelectorAll('[data-page="conn"]').forEach(b=>b.addEventListener("click",()=>{window.__backTo=null;search.value="";mode(false)}));
+$("pg-conn").querySelector("[data-close]").onclick=()=>{closePages();if(window.__backTo){$(window.__backTo).hidden=false;window.__backTo=null}};
+$("set").querySelector("button").onclick=()=>{view(false);closePages();$("pg-settings").hidden=false};
 document.head.append(el("style","",`.find{display:flex;gap:8px}.page .find input{flex:1;min-width:0}.page .find button{font-size:22px;flex:none}.page .set>button{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--l);border-radius:0}.page .set>button:first-child{border:0}
 .lg{width:40px;height:40px;border-radius:11px;background:#fff;display:grid;place-items:center;flex:none;font-weight:700;font-size:18px;color:#06231b;overflow:hidden}.lg img{width:28px;height:28px}
 .it[role=button]{cursor:pointer}.it[role=button]:active,.it[role=button]:hover{background:rgba(255,255,255,.04)}.it>span:nth-child(2){flex:1;min-width:0}.chev{color:var(--d);font-size:22px;flex:none}
@@ -720,6 +729,11 @@ header .logo{width:32px;height:32px;border-radius:9px;flex:none}
 #menu #authbar #glogin,#menu #authbar #login{flex:1 1 45%;text-align:center}#menu #authbar [data-page=settings]{flex:none}
 .it .lg{flex:none;width:40px;min-width:40px;max-width:40px;height:40px}.it>span:nth-child(2){flex:1 1 auto;min-width:0}.it .chev{flex:none;width:auto}.it small{display:block}
 .page>[data-close]{display:inline-flex;align-self:flex-start;margin:0 0 6px}
+.page .set>button.setrow{display:flex;align-items:center;width:100%;text-align:left;border:0;border-top:1px solid var(--l);border-radius:0;background:none;padding:8px 16px;min-height:56px;font-size:16px}
+.setrow:first-child{border-top:0}.setrow .chev{margin-left:auto}
+.setbody{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.setbody>*{max-width:100%}.setbody label{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.setbody textarea,.setbody select{width:100%}
 `));
 // Code reviewer: doosra, alag request
 new MutationObserver(()=>document.querySelectorAll(".ai .acts:not([data-r])").forEach(a=>{a.dataset.r=1;const code=[...a.parentNode.querySelectorAll("pre")].map(x=>x.textContent).join("\n\n");if(!code)return;
@@ -728,7 +742,7 @@ new MutationObserver(()=>document.querySelectorAll(".ai .acts:not([data-r])").fo
 new MutationObserver(()=>document.querySelectorAll(".ai .acts:not([data-g])").forEach(a=>{a.dataset.g=1;
  const b=btn("Regenerate",()=>{const last=[...$("chat").querySelectorAll(".ai")].pop();if(a.closest(".ai")!==last)return notice("Only the last reply can be regenerated");
   if(!hist.length||hist[hist.length-1].role!=="assistant"||hist.length<2)return;
-  const q=String(hist[hist.length-2].content||"").replace(/\s\[file: [^\]]*\]$/,"");hist=hist.slice(0,-2);save();draw();$("box").value=q;grow();send()});
+  const q=String(hist[hist.length-2].content||"").replace(/\s\[file: [^\]]*\]$/,"");hist=hist.slice(0,-2);save();$("box").value=q;grow();send()});
  b.className="act";a.append(b)})).observe(document.body,{childList:true,subtree:true});
 })();
 </script>
