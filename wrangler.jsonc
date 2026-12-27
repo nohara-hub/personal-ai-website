@@ -9,5 +9,8 @@
       "/api/*"
     ]
   },
-  "workers_dev": true
+  "workers_dev": true,
+  "ai": {
+    "binding": "AI"
+  }
 }

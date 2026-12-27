@@ -8,6 +8,7 @@ const PROVIDERS = [
   ["mistral", "MISTRAL_API_KEY", "https://api.mistral.ai/v1", ["mistral-small-latest"]],
   ["openrouter", "OPENROUTER_API_KEY", "https://openrouter.ai/api/v1", ["openrouter/free"]],
   ["cerebras", "CEREBRAS_API_KEY", "https://api.cerebras.ai/v1", ["gpt-oss-120b"]],
+  ["cloudflare", "AI", "", ["@cf/meta/llama-3.1-8b-instruct-fast"]],
 ];
 
 const GEMINI_VOICES = ["Sulafat", "Achird", "Aoede", "Charon", "Kore", "Puck"];
@@ -38,6 +39,7 @@ function requestRaw(id, base, key, model, messages, think, signal, web) {
 function parts(j) { // [thinking, jawab]
   const g = j.candidates?.[0]?.content?.parts;
   if (g) return [g.filter(p => p.thought).map(p => p.text || "").join(""), g.filter(p => !p.thought).map(p => p.text || "").join("")];
+  if (typeof j.response === "string") return ["", j.response];
   const d = j.choices?.[0]?.delta || {};
   let t = d.reasoning || d.reasoning_content || "", a = "";
   if (Array.isArray(d.content)) for (const p of d.content) p.type === "thinking" ? t += [].concat(p.thinking).map(x => x.text ?? x).join("") : a += p.text || "";
@@ -200,9 +202,9 @@ export default {
     }
     const raw = await req.text();
     if (raw.length > 7000000) return fail("This chat is too long. Start a new chat.", 413);
-    let messages, web=false;
+    let messages, web=false, only="";
     try {
-      const body=JSON.parse(raw); web=!!body.web; messages = body.messages
+      const body=JSON.parse(raw); web=!!body.web; only=body.provider||""; messages = body.messages
         .filter(m => ["system", "user", "assistant"].includes(m.role) && typeof m.content === "string")
         .map(m => m.file?.data && m.file.data.length < 6000000 ? m : { role: m.role, content: m.content });
       messages = [...messages.filter(m => m.role === "system").slice(0, 1), ...messages.filter(m => m.role !== "system").slice(-21)];
@@ -210,13 +212,14 @@ export default {
     if (!messages.length) return fail("Message is empty", 400);
 
     let last = "no key set";
-    for (const [id, keyName, base, models] of PROVIDERS) {
+    for (const [id, keyName, base, models] of (only ? PROVIDERS.filter(x => x[0] === only) : PROVIDERS)) {
       if (!env[keyName]) continue;
       for (const model of models) {
         let r;
         try {
-          r = await request(id, base, env[keyName], model, messages, true, web);
-          if (r.status === 400) r = await request(id, base, env[keyName], model, messages, false, false);
+          if (id === "cloudflare") r = { ok: true, body: await env.AI.run(model, { messages: messages.map(m => ({ role: m.role, content: m.content })), stream: true }) };
+          else { r = await request(id, base, env[keyName], model, messages, true, web);
+          if (r.status === 400) r = await request(id, base, env[keyName], model, messages, false, false); }
         } catch { last = id + " network"; continue; }
         if (!r.ok) { last = id + " " + r.status; continue; }
 
