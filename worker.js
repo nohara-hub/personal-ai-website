@@ -303,7 +303,7 @@ async function linux(req, h, fail) {
     }
     if (!sb || !sb.sandboxID) {
       const cr = await fetch(api + "/sandboxes", { method: "POST", headers: ah, signal: AbortSignal.timeout(30000),
-        body: JSON.stringify({ templateID: "base", timeout: 3600, secure: true, lifecycle: { onTimeout: "pause", autoResume: true } }) });
+        body: JSON.stringify({ templateID: "base", timeout: 3600, autoPause: true }) });
       sb = await cr.json().catch(() => ({}));
       if (!cr.ok || !sb.sandboxID) return fail("Abhi server par Linux nahi chal raha (E2B " + cr.status + "). Key ya free credit check karo; jab Linux wapas aayega tab code wala kaam hoga.", 502);
     }
@@ -317,11 +317,12 @@ async function linux(req, h, fail) {
     if (!r.ok) { await pause(); return Response.json({ error: "Abhi server par Linux nahi chal raha (envd " + r.status + ").", sandboxId: id }, { status: 502, headers: h }); }
     const buf = new Uint8Array(await r.arrayBuffer());
     let out = "", err = "", exitCode = null, rpcError = "";
-    const dec = b64 => { try { return decodeURIComponent(escape(atob(b64))) } catch { return atob(b64) } };
+    const bytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    const td = { o: new TextDecoder(), e: new TextDecoder() };
     const walk = o => { if (!o || typeof o !== "object") return;
-      if (typeof o.stdout === "string") out += dec(o.stdout);
-      if (typeof o.stderr === "string") err += dec(o.stderr);
-      if (typeof o.exitCode === "number") exitCode = o.exitCode;
+      if (typeof o.stdout === "string") out += td.o.decode(bytes(o.stdout), { stream: true });
+      if (typeof o.stderr === "string") err += td.e.decode(bytes(o.stderr), { stream: true });
+      if (typeof o.exitCode === "number") exitCode = o.exitCode; else if (o.exited === true) exitCode = 0;
       if (o.error && typeof o.error === "object" && o.error.message) rpcError = String(o.error.message);
       for (const v of Object.values(o)) walk(v); };
     for (let off = 0; off + 5 <= buf.length;) {
