@@ -43,7 +43,7 @@ small{display:block;color:var(--d);font-size:13px}.err{color:var(--err);margin-b
 #empty{text-align:center;margin-top:12vh}#empty h1{font-size:27px;line-height:1.35}
 #empty button{display:block;width:100%;text-align:left;border:1px solid var(--l);border-radius:14px;padding:10px 16px;margin:10px 0}
 footer{padding:8px 12px 10px}
-#modelbar{display:flex;align-items:center;gap:8px;padding:6px 4px}#modelbtn{flex:0 1 auto;max-width:62%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;border:1px solid var(--l);background:var(--s);border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;color:inherit}#modellist{max-height:45vh;overflow:auto;border:1px solid var(--l);border-radius:14px;background:var(--s);margin:0 4px 6px}#modellist button{display:block;width:100%;text-align:left;padding:11px 14px;background:none;border:0;border-bottom:1px solid var(--l);font:inherit;color:inherit}#modellist button.on{font-weight:700}.bar{display:flex;align-items:flex-end;background:var(--s);border:1px solid var(--l);border-radius:26px;padding:4px}
+#modelbar{display:flex;align-items:center;gap:8px;padding:6px 4px}#modelbtn{flex:0 1 auto;max-width:34%;align-self:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;border:1px solid var(--l);background:var(--s);border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;color:inherit}#modellist{max-height:45vh;overflow:auto;border:1px solid var(--l);border-radius:14px;background:var(--s);margin:0 4px 6px}#modellist button{display:block;width:100%;text-align:left;padding:11px 14px;background:none;border:0;border-bottom:1px solid var(--l);font:inherit;color:inherit}#modellist button.on{font-weight:700}.bar{display:flex;align-items:flex-end;background:var(--s);border:1px solid var(--l);border-radius:26px;padding:4px}
 .bar:focus-within{border-color:var(--a)}
 .bar button{display:inline-flex;align-items:center;justify-content:center;flex:none}
 #attach.on{color:var(--lk)}
@@ -96,8 +96,8 @@ body{height:100dvh}main,#set{min-height:0}
 <main id="chat"></main>
 <div id="set" hidden></div>
 <div id="toast" role="status" hidden></div>
-<footer><div id="modellist" hidden></div><div id="modelbar"><span>Model:</span><button id="modelbtn" aria-label="Change model"></button></div><div class="bar">
-<button id="attach" aria-label="Attach photo or file"><svg viewBox="0 0 24 24"><path d="M20 11l-8.5 8.5a5 5 0 01-7-7L13 4a3.5 3.5 0 015 5l-8.5 8.5a2 2 0 01-3-3L14 8"/></svg></button><input id="file" type="file" accept="image/*,.pdf,.txt,.md" hidden>
+<footer><div id="modellist" hidden></div><div class="bar">
+<button id="attach" aria-label="Attach photo or file"><svg viewBox="0 0 24 24"><path d="M20 11l-8.5 8.5a5 5 0 01-7-7L13 4a3.5 3.5 0 015 5l-8.5 8.5a2 2 0 01-3-3L14 8"/></svg></button><button id="modelbtn" aria-label="Change model"></button><input id="file" type="file" accept="image/*,.pdf,.txt,.md" hidden>
 <textarea id="box" rows="1" placeholder="Type a message" aria-label="Message"></textarea>
 <button id="mic" aria-label="Speak to type"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 00-3 3v5a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3"/></svg></button>
 <button id="send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
@@ -488,7 +488,7 @@ for(const[id,p]of Object.entries(P)){
  show();$("set").append(s)}
 $("pick").value=get("pick","auto");if(!$("pick").value){const old=get("pick")||"";if(old.includes("|")){put("pickModel",old);$("pick").value=old.split("|")[0]}else $("pick").value="auto"}
 function modelUI(){const pk=$("pick"),manual=get("pickModel");
- $("modelbtn").textContent=(manual?manual.split("|")[1]:"Auto model")+"  ▾";
+ $("modelbtn").textContent="⇄ "+(manual?manual.split("|")[1]:"Auto model")+" ▾";
  const L=$("modellist");L.textContent="";
  const add=(label,val,prov)=>{const b=el("button",val===manual?"on":"",(val===manual?"✓ ":"")+label+(prov?"  ("+prov+")":""));b.onclick=()=>{put("pickModel",val);if(val){pk.value=val.split("|")[0];put("pick",pk.value)}L.hidden=true;modelUI()};L.append(b)};
  add("Auto model","");
