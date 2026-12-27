@@ -4,6 +4,7 @@ const hits = new Map();
 const PROVIDERS = [
   ["gemini", "GEMINI_API_KEY", "", ["gemini-2.5-flash", "gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"]],
   ["groq", "GROQ_API_KEY", "https://api.groq.com/openai/v1", ["qwen/qwen3.8-27b", "openai/gpt-oss-120b"]],
+  ["zai", "ZAI_API_KEY", "https://api.z.ai/api/paas/v4", ["glm-4.7-flash", "glm-4.5-flash"]],
   ["mistral", "MISTRAL_API_KEY", "https://api.mistral.ai/v1", ["mistral-small-latest"]],
   ["openrouter", "OPENROUTER_API_KEY", "https://openrouter.ai/api/v1", ["openrouter/free"]],
   ["cerebras", "CEREBRAS_API_KEY", "https://api.cerebras.ai/v1", ["gpt-oss-120b"]],
