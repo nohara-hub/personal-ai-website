@@ -43,7 +43,7 @@ small{display:block;color:var(--d);font-size:13px}.err{color:var(--err);margin-b
 #empty{text-align:center;margin-top:12vh}#empty h1{font-size:27px;line-height:1.35}
 #empty button{display:block;width:100%;text-align:left;border:1px solid var(--l);border-radius:14px;padding:10px 16px;margin:10px 0}
 footer{padding:8px 12px 10px}
-.bar{display:flex;align-items:flex-end;background:var(--s);border:1px solid var(--l);border-radius:26px;padding:4px}
+#modelbar{display:flex;align-items:center;gap:8px;padding:6px 4px}#modelbtn{flex:1;text-align:left;border:1px solid var(--l);background:var(--s);border-radius:14px;padding:8px 12px;font:inherit;color:inherit}#modellist{max-height:45vh;overflow:auto;border:1px solid var(--l);border-radius:14px;background:var(--s);margin:0 4px 6px}#modellist button{display:block;width:100%;text-align:left;padding:11px 14px;background:none;border:0;border-bottom:1px solid var(--l);font:inherit;color:inherit}#modellist button.on{font-weight:700}.bar{display:flex;align-items:flex-end;background:var(--s);border:1px solid var(--l);border-radius:26px;padding:4px}
 .bar:focus-within{border-color:var(--a)}
 .bar button{display:inline-flex;align-items:center;justify-content:center;flex:none}
 #attach.on{color:var(--lk)}
@@ -96,7 +96,7 @@ body{height:100dvh}main,#set{min-height:0}
 <main id="chat"></main>
 <div id="set" hidden></div>
 <div id="toast" role="status" hidden></div>
-<footer><div class="bar">
+<footer><div id="modellist" hidden></div><div id="modelbar"><span>Model:</span><button id="modelbtn" aria-label="Change model"></button></div><div class="bar">
 <button id="attach" aria-label="Attach photo or file"><svg viewBox="0 0 24 24"><path d="M20 11l-8.5 8.5a5 5 0 01-7-7L13 4a3.5 3.5 0 015 5l-8.5 8.5a2 2 0 01-3-3L14 8"/></svg></button><input id="file" type="file" accept="image/*,.pdf,.txt,.md" hidden>
 <textarea id="box" rows="1" placeholder="Type a message" aria-label="Message"></textarea>
 <button id="mic" aria-label="Speak to type"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 00-3 3v5a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3"/></svg></button>
@@ -477,13 +477,15 @@ for(const[id,p]of Object.entries(P)){
  const ins=s.querySelectorAll("input"),st=s.querySelector("small"),cu=JSON.parse(get("customAI","{}"));
  ins[0].value=cu.n||"";ins[1].value=cu.u||"";ins[2].value=cu.m||"";
  const opt=new Option("Custom AI","custom|");$("pick").add(opt);
- const show=()=>{const c=JSON.parse(get("customAI","{}"));opt.text=(c.n||"Custom AI")+(c.m?" · "+c.m:"");opt.value="custom|"+(c.m||"");st.textContent=get("key_custom")&&c.u&&c.m?"Ready":"Naam, URL, model aur key, chaaron chahiye"};
+ const show=()=>{const c=JSON.parse(get("customAI","{}"));opt.text=(c.n||"Custom AI")+(c.m?" · "+c.m:"");opt.value="custom|"+(c.m||"");st.textContent=get("key_custom")&&c.u&&c.m?"Ready":"Naam, URL, model aur key, chaaron chahiye";if(window.modelUI)modelUI()};
  const save=()=>{put("customAI",JSON.stringify({n:ins[0].value.trim(),u:ins[1].value.trim(),m:ins[2].value.trim()}));if(ins[3].value.trim())put("key_custom",ins[3].value.trim());show();const c=JSON.parse(get("customAI","{}"));if(get("key_custom")&&c.u&&c.m){$("pick").value="custom|"+c.m;put("pick",$("pick").value)}};
  ins.forEach(i=>i.oninput=save);
  s.querySelector("button").onclick=()=>{ins.forEach(i=>i.value="");put("customAI","");put("key_custom","");show()};
  show();$("set").append(s)}
 $("pick").value=get("pick","auto");if(!$("pick").value){const old=get("pick");$("pick").value=P[old]?old+"|"+P[old].m[0]:"auto"}
-$("pick").onchange=()=>put("pick",$("pick").value);
+function modelUI(){const pk=$("pick"),cur=pk.options[pk.selectedIndex];$("modelbtn").textContent=(cur?cur.text:"Auto")+"  ▾";const L=$("modellist");L.textContent="";for(const o of pk.options){const b=el("button",o.value===pk.value?"on":"",(o.value===pk.value?"✓ ":"")+o.text);b.onclick=()=>{pk.value=o.value;put("pick",pk.value);L.hidden=true;modelUI()};L.append(b)}}
+$("modelbtn").onclick=()=>{$("modellist").hidden=!$("modellist").hidden;modelUI()};
+$("pick").onchange=()=>{put("pick",$("pick").value);modelUI()};modelUI();
 $("send").onclick=send;$("box").oninput=grow;
 $("new").onclick=()=>openChat();$("burger").onclick=()=>menu(true);$("shade").onclick=()=>menu(false);
 $("keys").onclick=()=>{menu(false);view(true)};
