@@ -619,7 +619,7 @@ $("mic").onclick=()=>{stopSpeak();startRec()};
 $("recdel").onclick=()=>{if(mic)endRec("cancel");else{sttCtl?.abort();sttCtl=null;recUI("off")}};
 $("recstop").onclick=()=>endRec("text");
 $("recsend").onclick=()=>endRec("send");
-draw();grow();menu(false);
+if(hist.length){save();hist=[];cur="";put("chat","");put("curId","")}draw();grow();menu(false);
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 
 authUI(); if(sbUser)sbLoad();
