@@ -382,11 +382,14 @@ async function send(){
  if($("plugmem").checked&&/yaad rakho|^remember\b/i.test(q)){mem.push(q.replace(/yaad rakho|remember/i,"").trim()||q);mem=mem.slice(-30);put("mem",JSON.stringify(mem));memUI()}
  const sys=SYSTEM+plugins()+($("kb").value.trim()?" Knowledge base: "+$("kb").value.trim():"")+" Today's date/time: "+new Date().toLocaleString("en-IN")+"."+($("agent").value?" "+$("agent").value:"")+(json("skills").filter(x=>x[2]).map(x=>" Skill "+x[0]+": "+x[1]).join(""))+($("custom").value.trim()?" User's custom instruction: "+$("custom").value.trim():"")+($("plugmem").checked&&mem.length?" Things remembered about the user: "+mem.join("; "):"");
  const msgs=[{role:"system",content:sys},...hist.slice(-20).map(m=>({role:m.role,content:m.content})),{role:"user",content:q||"Look at this file/photo and tell me about it.",...(pendingFile?{file:pendingFile}:{})}];
- const first=$("pick").value;
+ const first=$("pick").value,manual=get("pickModel");
  let tries,error="";
- if(first==="auto"){tries=[...Object.keys(P).filter(i=>get("key_"+i)).flatMap(i=>P[i].m.map(m=>[i,m]))];const cu=JSON.parse(get("customAI","{}"));if(get("key_custom")&&cu.u&&cu.m)tries.push(["custom",cu.m]);tries.push(["free"])}
+ if(manual){const[id,model]=manual.split("|");if(!get("key_"+id)){tries=[];error="Is model ki key nahi lagi hai. Add API key mein jaakar key lagao, tabhi yehi AI baat karega."}else tries=[[id,model]]}
+ else if(first==="auto"){tries=[...Object.keys(P).filter(i=>get("key_"+i)).flatMap(i=>P[i].m.map(m=>[i,m]))];const cu=JSON.parse(get("customAI","{}"));if(get("key_custom")&&cu.u&&cu.m)tries.push(["custom",cu.m]);tries.push(["free"])}
  else if(first==="free")tries=[["free"]];
- else{const[id,model]=first.split("|");if(!get("key_"+id)){tries=[];error="Is model ki key nahi lagi hai. Add API key mein jaakar key lagao, tabhi yehi AI baat karega."}else tries=[[id,model]]}
+ else if(first==="custom"){const cu=JSON.parse(get("customAI","{}"));if(!get("key_custom")||!cu.u||!cu.m){tries=[];error="Custom AI ke liye naam, API URL, model aur key, chaaron chahiye."}else tries=[["custom",cu.m]]}
+ else if(!get("key_"+first)){tries=[];error="Is AI ki key nahi lagi hai. Add API key mein jaakar key lagao, tabhi yehi AI baat karega."}
+ else tries=P[first].m.map(m=>[first,m]);
  let t="",a="",label="",wait=false;
  for(const[id,model]of tries){
   try{
@@ -467,25 +470,31 @@ $("pick").add(new Option("Auto (recommended)","auto"));$("pick").add(new Option(
 const back=el("button","","← Back to chat");back.onclick=()=>view(false);$("set").append(back);
 $("set").append(el("p","note","If you add a Gemini key, the mic and voice also run on your own key, so the free limit does not run out quickly."));
 for(const[id,p]of Object.entries(P)){
- for(const m of p.m)$("pick").add(new Option(p.n+" · "+m,id+"|"+m));
+ $("pick").add(new Option(p.n,id));
  const s=el("section","");s.innerHTML=`<b>${p.n}</b> <small></small><a href="${p.k}" target="_blank" rel="noopener">Get key here</a><input type="password" placeholder="Paste key, it saves automatically" autocomplete="off"><button>Remove key</button>`;
  const i=s.querySelector("input"),st=s.querySelector("small"),show=()=>st.textContent=get("key_"+id)?"Key added":"No key";
- i.oninput=()=>{if(i.value.trim()){put("key_"+id,i.value.trim());$("pick").value=id+"|"+p.m[0];put("pick",$("pick").value);show()}};
+ i.oninput=()=>{if(i.value.trim()){put("key_"+id,i.value.trim());$("pick").value=id;put("pick",id);put("pickModel","");if(window.modelUI)modelUI();show()}};
  s.querySelector("button").onclick=()=>{i.value="";put("key_"+id,"");show()};show();$("set").append(s);
 }
 {const s=el("section","");s.innerHTML=`<b>Apna AI jodo (custom)</b> <small></small><input placeholder="AI ka naam, jaise My AI"><input placeholder="API URL, jaise https://.../v1/chat/completions"><input placeholder="Model ka naam, exact likho"><input type="password" placeholder="Paste key, it saves automatically" autocomplete="off"><button>Remove custom AI</button><p class="note">Sirf key se nahi chalta: sahi API URL aur exact model naam bhi chahiye. Upar wale box mein ye AI chunoge to sahi mein yehi AI baat karega, koi fake nahi.</p>`;
  const ins=s.querySelectorAll("input"),st=s.querySelector("small"),cu=JSON.parse(get("customAI","{}"));
  ins[0].value=cu.n||"";ins[1].value=cu.u||"";ins[2].value=cu.m||"";
- const opt=new Option("Custom AI","custom|");$("pick").add(opt);
- const show=()=>{const c=JSON.parse(get("customAI","{}"));opt.text=(c.n||"Custom AI")+(c.m?" · "+c.m:"");opt.value="custom|"+(c.m||"");st.textContent=get("key_custom")&&c.u&&c.m?"Ready":"Naam, URL, model aur key, chaaron chahiye";if(window.modelUI)modelUI()};
- const save=()=>{put("customAI",JSON.stringify({n:ins[0].value.trim(),u:ins[1].value.trim(),m:ins[2].value.trim()}));if(ins[3].value.trim())put("key_custom",ins[3].value.trim());show();const c=JSON.parse(get("customAI","{}"));if(get("key_custom")&&c.u&&c.m){$("pick").value="custom|"+c.m;put("pick",$("pick").value)}};
+ const opt=new Option("Custom AI","custom");$("pick").add(opt);
+ const show=()=>{const c=JSON.parse(get("customAI","{}"));opt.text=c.n||"Custom AI";opt.value="custom";st.textContent=get("key_custom")&&c.u&&c.m?"Ready":"Naam, URL, model aur key, chaaron chahiye";if(window.modelUI)modelUI()};
+ const save=()=>{put("customAI",JSON.stringify({n:ins[0].value.trim(),u:ins[1].value.trim(),m:ins[2].value.trim()}));if(ins[3].value.trim())put("key_custom",ins[3].value.trim());show();const c=JSON.parse(get("customAI","{}"));if(get("key_custom")&&c.u&&c.m){$("pick").value="custom";put("pick","custom");put("pickModel","");if(window.modelUI)modelUI()}};
  ins.forEach(i=>i.oninput=save);
  s.querySelector("button").onclick=()=>{ins.forEach(i=>i.value="");put("customAI","");put("key_custom","");show()};
  show();$("set").append(s)}
-$("pick").value=get("pick","auto");if(!$("pick").value){const old=get("pick");$("pick").value=P[old]?old+"|"+P[old].m[0]:"auto"}
-function modelUI(){const pk=$("pick"),cur=pk.options[pk.selectedIndex];$("modelbtn").textContent=(cur?cur.text:"Auto")+"  ▾";const L=$("modellist");L.textContent="";for(const o of pk.options){const b=el("button",o.value===pk.value?"on":"",(o.value===pk.value?"✓ ":"")+o.text);b.onclick=()=>{pk.value=o.value;put("pick",pk.value);L.hidden=true;modelUI()};L.append(b)}}
+$("pick").value=get("pick","auto");if(!$("pick").value){const old=get("pick")||"";if(old.includes("|")){put("pickModel",old);$("pick").value=old.split("|")[0]}else $("pick").value="auto"}
+function modelUI(){const pk=$("pick"),manual=get("pickModel");
+ $("modelbtn").textContent=(manual?manual.split("|")[1]:"Auto model")+"  ▾";
+ const L=$("modellist");L.textContent="";
+ const add=(label,val,prov)=>{const b=el("button",val===manual?"on":"",(val===manual?"✓ ":"")+label+(prov?"  ("+prov+")":""));b.onclick=()=>{put("pickModel",val);if(val){pk.value=val.split("|")[0];put("pick",pk.value)}L.hidden=true;modelUI()};L.append(b)};
+ add("Auto model","");
+ for(const[id,p]of Object.entries(P))for(const m of p.m)add(m,id+"|"+m,p.n);
+ const cu=JSON.parse(get("customAI","{}"));if(cu.m)add(cu.m,"custom|"+cu.m,cu.n||"Custom AI");}
 $("modelbtn").onclick=()=>{$("modellist").hidden=!$("modellist").hidden;modelUI()};
-$("pick").onchange=()=>{put("pick",$("pick").value);modelUI()};modelUI();
+$("pick").onchange=()=>{put("pick",$("pick").value);put("pickModel","");modelUI()};modelUI();
 $("send").onclick=send;$("box").oninput=grow;
 $("new").onclick=()=>openChat();$("burger").onclick=()=>menu(true);$("shade").onclick=()=>menu(false);
 $("keys").onclick=()=>{menu(false);view(true)};
