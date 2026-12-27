@@ -14,6 +14,13 @@ const PROVIDERS = [
 const GEMINI_VOICES = ["Sulafat", "Achird", "Aoede", "Charon", "Kore", "Puck"];
 const GEMINI_STYLE = "Say this in a warm, natural, friendly voice like an Indian friend chatting. Clear Hindi, English words pronounced the Indian way, relaxed pace, not like a news reader: ";
 
+// Chhote sawaal (translation, hello) par kam sochna = tez jawab. 2.5 models budget lete hain, naye models level.
+function thinkCfg(model, messages) {
+  const last = [...messages].reverse().find(m => m.role === "user"), quick = last && !last.file && last.content.length <= 300;
+  if (model.startsWith("gemini-2.5")) return { includeThoughts: !quick, thinkingBudget: quick ? 0 : -1 };
+  return { includeThoughts: true, thinkingLevel: quick ? "low" : "medium" };
+}
+
 async function request(id, base, key, model, messages, think, web) {
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 10000);
   try { return await requestRaw(id, base, key, model, messages, think, ctl.signal, web); }
@@ -25,7 +32,7 @@ function requestRaw(id, base, key, model, messages, think, signal, web) {
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: messages.filter(m => m.role === "system").map(m => m.content).join("\n") || "Reply in the user's language." }] },
       contents: messages.filter(m => m.role !== "system").map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }, ...(m.file?.data ? [{ inlineData: { mimeType: m.file.mime, data: m.file.data } }] : [])] })),
-      ...(web && { tools: [{ google_search: {} }] }), generationConfig: { ...(think && { thinkingConfig: { includeThoughts: true, thinkingLevel: "medium" } }) },
+      ...(web && { tools: [{ google_search: {} }] }), generationConfig: { ...(think && { thinkingConfig: thinkCfg(model, messages) }) },
       safetySettings: ["HARM_CATEGORY_HARASSMENT","HARM_CATEGORY_HATE_SPEECH","HARM_CATEGORY_SEXUALLY_EXPLICIT","HARM_CATEGORY_DANGEROUS_CONTENT"].map(category => ({ category, threshold: "BLOCK_NONE" })),
     }),
   });
@@ -219,7 +226,7 @@ export default {
         try {
           if (id === "cloudflare") r = { ok: true, body: await env.AI.run(model, { messages: messages.map(m => ({ role: m.role, content: m.content })), stream: true }) };
           else { r = await request(id, base, env[keyName], model, messages, true, web);
-          if (r.status === 400) r = await request(id, base, env[keyName], model, messages, false, false); }
+          if (r.status === 400) r = await request(id, base, env[keyName], model, messages, false, web); }
         } catch { last = id + " network"; continue; }
         if (!r.ok) { last = id + " " + r.status; continue; }
 

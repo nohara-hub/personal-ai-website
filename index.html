@@ -335,10 +335,15 @@ async function stream(r,on){
  }
 }
 // अपनी key से सीधे provider
+function thinkCfg(model,msgs){
+ const last=msgs[msgs.length-1],quick=!last.file&&last.content.length<=300;
+ if(model.startsWith("gemini-2.5"))return{includeThoughts:!quick,thinkingBudget:quick?0:-1};
+ return{includeThoughts:true,thinkingLevel:quick?"low":"medium"};
+}
 async function direct(id,model,msgs,signal){
  const cu=id==="custom"?JSON.parse(get("customAI","{}")):null,p=cu?{n:cu.n||"Custom AI",u:cu.u,x:{}}:P[id],key=get("key_"+id),g=id==="gemini";
  const tf=async(u,o)=>{const c=new AbortController(),stopIt=()=>c.abort();signal.addEventListener("abort",stopIt);const t=setTimeout(stopIt,10000);try{return await fetch(u,{...o,signal:c.signal})}finally{clearTimeout(t)}};
- const call=think=>g?tf(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`,{method:"POST",signal,headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({systemInstruction:{parts:[{text:msgs[0].content}]},contents:msgs.slice(1).map(m=>({role:m.role==="user"?"user":"model",parts:[{text:m.content},...(m.file?[{inlineData:{mimeType:m.file.mime,data:m.file.data}}]:[])]})),...($("plugweb").checked&&{tools:[{google_search:{}}]}),...(think&&{generationConfig:{thinkingConfig:{includeThoughts:true,thinkingLevel:"medium"}}})})})
+ const call=think=>g?tf(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`,{method:"POST",signal,headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({systemInstruction:{parts:[{text:msgs[0].content}]},contents:msgs.slice(1).map(m=>({role:m.role==="user"?"user":"model",parts:[{text:m.content},...(m.file?[{inlineData:{mimeType:m.file.mime,data:m.file.data}}]:[])]})),...($("plugweb").checked&&{tools:[{google_search:{}}]}),...(think&&{generationConfig:{thinkingConfig:thinkCfg(model,msgs)}})})})
   :tf(p.u,{method:"POST",signal,headers:{"Content-Type":"application/json",Authorization:"Bearer "+key},body:JSON.stringify({model,messages:msgs.map(m=>({role:m.role,content:m.content+(m.file?" [The model cannot see the photo/file]":"")})),stream:true,...(think&&(typeof p.x==="function"?p.x(model):p.x))})});
  let r=await call(true);if(r.status===400||r.status===422)r=await call(false);
  return r;
@@ -522,6 +527,21 @@ const STT_PROMPT="Transcribe this audio exactly as spoken. Write only the transc
 const LV=32,levels=Array(LV).fill(0),bars=[];
 for(let i=0;i<LV;i++){const b=document.createElement("i");$("wave").append(b);bars.push(b)}
 let mic=null,micOpening=false,sttCtl=null;
+// Bolte waqt live text (sirf preview). Final text Gemini hi banata hai, isliye ye atke to bhi buttons chalte rahenge.
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const liveBox=el("div"),liveBtn=el("button","act");let sr=null;
+liveBox.style.cssText="padding:6px 12px;opacity:.75;max-height:6em;overflow:auto";liveBox.hidden=true;
+const liveLabel=()=>liveBtn.textContent="Live text: "+(get("livestt")==="1"?"ON":"OFF");
+function liveStop(){const r=sr;sr=null;try{r?.abort()}catch{}liveBox.hidden=true;liveBtn.hidden=true}
+function liveStart(){
+ liveBtn.hidden=!SR;liveLabel();if(!SR||get("livestt")!=="1")return;
+ try{const r=sr=new SR();r.lang="hi-IN";r.continuous=true;r.interimResults=true;
+  r.onresult=e=>{liveBox.textContent=[...e.results].map(x=>x[0].transcript).join(" ");liveBox.scrollTop=liveBox.scrollHeight};
+  r.onerror=()=>{liveBox.textContent="Live text yahan nahi chala. Recording jaari hai."};
+  liveBox.textContent="…";liveBox.hidden=false;r.start()}catch{liveBox.hidden=true}
+}
+liveBtn.onclick=()=>{put("livestt",get("livestt")==="1"?"0":"1");const on=get("livestt")==="1";liveStop();liveStart();if(!on)liveBox.hidden=true};
+liveBtn.hidden=true;document.querySelector("footer").prepend(liveBtn,liveBox);
 function recUI(s){ // "off" | "rec" | "busy"
  const on=s!=="off";$("recbar").hidden=!on;bar.hidden=on;
  $("wave").hidden=s==="busy";$("rectime").hidden=s==="busy";$("recmsg").hidden=s!=="busy";
@@ -539,7 +559,7 @@ async function startRec(){
   rec.ondataavailable=e=>{if(e.data.size)first.push(e.data)};const first=m.chunks;
   try{const AC=window.AudioContext||window.webkitAudioContext;m.ctx=new AC();m.an=m.ctx.createAnalyser();m.an.fftSize=256;m.buf=new Uint8Array(256);m.ctx.createMediaStreamSource(stream).connect(m.an)}catch{m.an=null}
   mic=m;levels.fill(0);rec.start(250);
-  $("rectime").textContent="0:00";recUI("rec");
+  $("rectime").textContent="0:00";recUI("rec");liveStart();
   m.timer=setInterval(()=>{const s=Math.floor((Date.now()-m.t0)/1000);$("rectime").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");if(s>=600)return endRec("text");
    if(Date.now()-m.cut>45000){const old=m.rec,part=m.chunks,next=new MediaRecorder(stream,{mimeType:old.mimeType,audioBitsPerSecond:32000});const fresh=m.chunks=[];m.cut=Date.now();next.ondataavailable=e=>{if(e.data.size)fresh.push(e.data)};m.segs.push(new Promise(ok=>{old.onstop=()=>ok(new Blob(part,{type:old.mimeType}))}));m.rec=next;next.start(250);old.stop()}},500);
   let last=0;
@@ -563,7 +583,7 @@ async function startRec(){
  micOpening=false;
 }
 function endRec(mode){ // "cancel" | "text" | "send"
- const m=mic;if(!m)return;mic=null;
+ const m=mic;if(!m)return;mic=null;liveStop();
  clearInterval(m.timer);cancelAnimationFrame(m.raf);
  const cleanup=()=>{m.stream.getTracks().forEach(t=>t.stop());m.ctx?.close().catch(()=>{})};
  if(mode==="cancel"){m.rec.onstop=null;try{if(m.rec.state!=="inactive")m.rec.stop()}catch{}cleanup();recUI("off");return}
