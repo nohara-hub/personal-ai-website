@@ -117,7 +117,7 @@ export default {
     const origin = req.headers.get("Origin") || "";
     const h = { "Access-Control-Allow-Origin": ALLOWED.includes(origin) ? origin : ALLOWED[0], "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "POST, OPTIONS", Vary: "Origin" };
     const fail = (error, status) => Response.json({ error }, { status, headers: h });
-    const max = { "/api/chat": 10, "/api/tts": 30, "/api/stt": 10, "/api/mcp": 10, "/api/hook": 10 }[path];
+    const max = { "/api/chat": 10, "/api/tts": 30, "/api/stt": 10, "/api/mcp": 10, "/api/hook": 10, "/api/linux": 6 }[path];
     if (!max) return fail("Not found", 404);
     if (req.method === "OPTIONS") return new Response(null, { headers: h });
     if (req.method !== "POST") return fail("POST only", 405);
@@ -130,6 +130,7 @@ export default {
     if (list.length >= max || (path !== "/api/tts" && env.LIMIT && !(await env.LIMIT.limit({ key: bucket })).success)) return fail("You are sending too fast. Wait a minute.", 429);
     if (Number(req.headers.get("Content-Length") || 0) > 7500000) return fail("Request too large", 413);
 
+    if (path === "/api/linux") return linux(req, h, fail);
     // Poori site ka daily cap: KV binding USAGE ho tabhi (approximate)
     if (env.USAGE) {
       const day = "d:" + new Date().toISOString().slice(0, 10), n = Number(await env.USAGE.get(day)) || 0;
@@ -266,6 +267,59 @@ export default {
     return fail("No reply received (" + last + ")", 502);
   },
 };
+
+// E2B Linux: user ki apni key sirf is request mein aati hai, server par store/log nahi hoti.
+async function linux(req, h, fail) {
+  const { key, command, code, lang } = await req.json().catch(() => ({}));
+  const k = String(key || "").trim();
+  if (!/^e2b_[A-Za-z0-9_-]{10,300}$/.test(k)) return fail("Linux nahi hai: sahi E2B key nahi lagi. Settings > Add API key mein apni E2B key lagao.", 400);
+  let cmd = String(command || "").trim();
+  if (!cmd && code) {
+    const src = String(code).slice(0, 30000), b64 = btoa(unescape(encodeURIComponent(src)));
+    const run = { python: ["py", "python3"], py: ["py", "python3"], javascript: ["js", "node"], js: ["js", "node"], bash: ["sh", "bash"], sh: ["sh", "bash"] }[String(lang || "python").toLowerCase()];
+    if (!run) return fail("Linux par sirf Python, JavaScript ya Bash code chalega.", 400);
+    cmd = `printf %s '${b64}' | base64 -d > /tmp/orin_code.${run[0]} && timeout 25 ${run[1]} /tmp/orin_code.${run[0]}`;
+  }
+  if (!cmd) return fail("Linux ke liye command ya code khali hai.", 400);
+  if (cmd.length > 40000) return fail("Command bahut lamba hai.", 413);
+  const api = "https://api.e2b.app", ah = { "Content-Type": "application/json", "X-API-Key": k };
+  let id = "";
+  try {
+    const cr = await fetch(api + "/sandboxes", { method: "POST", headers: ah, signal: AbortSignal.timeout(20000),
+      body: JSON.stringify({ templateID: "base", timeout: 60, secure: true }) });
+    const sb = await cr.json().catch(() => ({}));
+    if (!cr.ok || !sb.sandboxID) return fail("Abhi server par Linux nahi chal raha (E2B " + cr.status + "). Key ya free credit check karo; jab Linux wapas aayega tab code wala kaam hoga.", 502);
+    id = sb.sandboxID;
+    const payload = new TextEncoder().encode(JSON.stringify({ process: { cmd: "/bin/bash", args: ["-l", "-c", cmd] }, stdin: false }));
+    const frame = new Uint8Array(5 + payload.length);
+    new DataView(frame.buffer).setUint32(1, payload.length); frame.set(payload, 5);
+    const r = await fetch("https://sandbox.e2b.app/process.Process/Start", { method: "POST", signal: AbortSignal.timeout(40000),
+      headers: { "Content-Type": "application/connect+json", "Connect-Protocol-Version": "1", "Connect-Timeout-Ms": "35000",
+        "E2b-Sandbox-Id": id, "E2b-Sandbox-Port": "49983", "X-Access-Token": sb.envdAccessToken || "" }, body: frame });
+    if (!r.ok) return fail("Abhi server par Linux nahi chal raha (envd " + r.status + ").", 502);
+    const buf = new Uint8Array(await r.arrayBuffer());
+    let out = "", err = "", exitCode = null, rpcError = "";
+    const dec = b64 => { try { return decodeURIComponent(escape(atob(b64))) } catch { return atob(b64) } };
+    const walk = o => { if (!o || typeof o !== "object") return;
+      if (typeof o.stdout === "string") out += dec(o.stdout);
+      if (typeof o.stderr === "string") err += dec(o.stderr);
+      if (typeof o.exitCode === "number") exitCode = o.exitCode;
+      if (o.error && typeof o.error === "object" && o.error.message) rpcError = String(o.error.message);
+      for (const v of Object.values(o)) walk(v); };
+    for (let off = 0; off + 5 <= buf.length;) {
+      const flags = buf[off], len = new DataView(buf.buffer, buf.byteOffset + off + 1, 4).getUint32(0);
+      if (off + 5 + len > buf.length) break;
+      try { walk(JSON.parse(new TextDecoder().decode(buf.slice(off + 5, off + 5 + len)))) } catch {}
+      off += 5 + len; if (flags & 2) break;
+    }
+    if (rpcError && !out && !err) return fail("Linux par kaam nahi hua: " + rpcError.slice(0, 300), 502);
+    return Response.json({ linux: true, exitCode, stdout: out.slice(0, 8000), stderr: err.slice(0, 8000) }, { headers: h });
+  } catch (e) {
+    return fail("Abhi server par Linux nahi chal raha. Jab wapas aayega tab code wala kaam hoga.", 502);
+  } finally {
+    if (id) fetch(api + "/sandboxes/" + encodeURIComponent(id), { method: "DELETE", headers: ah }).catch(() => {});
+  }
+}
 
 function pcmToWav(pcm, rate) {
   const buf = new ArrayBuffer(44 + pcm.length), v = new DataView(buf);
