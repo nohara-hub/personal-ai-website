@@ -398,11 +398,16 @@ function parseTool(text){
  if(aliasTool(nm)==="linux"&&args.command&&!args.code){const m=args.command.match(/python3?\s+-c\s+["']([\s\S]+)["']\s*$/);if(m){args.code=m[1];args.lang="python";delete args.command}}
  return{name:aliasTool(nm),args};
 }
-let memN=0,noTool=false;
+let memN=0,noTool=false,linuxOK=false;
+// Linux sirf tab, jab user khud kaam start karne ko bole. "Website banana hai" = pehle baat/idea/sujhaav, Linux nahi.
+const wantsStart=q=>{const t=String(q||"").toLowerCase();
+ if(/(mat chalao|nahi chalana|nahin chalana|start mat|shuru mat|ruk jao|rok do|मत चलाओ|शुरू मत|रुक जाओ|रोक दो)/.test(t))return false;
+ return /((start|shuru|शुरू|स्टार्ट)\s*(karo|kar do|karna|करो|कर दो))|(kaam|काम)\s*(start|shuru|शुरू)|(ab|अब)\s*(start|shuru|शुरू|bana|बना)|(bana do|bana lo|banakar do|बना दो|बना लो)|(code|linux|कोड)\s*(chalao|chala do|run karo|चलाओ|चला दो)|(run|execute)\s*(karo|kar do|करो)|(aage badho|continue karo|आगे बढ़ो)|(haan|ha|ok|okay|theek hai|thik hai|हाँ|ठीक है)[, ]+(karo|kar do|start|shuru|करो|कर दो)|(fix|theek|ठीक)\s*(kar do|karo|कर दो|करो)/.test(t)};
 function memBubble(txt){const d=el("div","ai",txt);$("chat").append(d);hist.push({role:"assistant",content:txt});hist=hist.slice(-40);save();bottom()}
 async function runTool(text,shown){
  if(noTool){depth=0;return} // chhota salaam/sawal: tool bilkul band
  const tool=parseTool(text);if(!tool){depth=0;return}
+ if(tool.name==="linux"&&!linuxOK){depth=0;memBubble("Linux nahi chalaya. Pehle baat pakki karte hain — kya banana hai, tumhara idea kya hai, mera sujhaav sun lo. Jab tum bolo \"start karo\", tabhi kaam shuru karunga.");return}
  const chat=cur;let out;const{name,args}=tool;
  if(name==="remember"||name==="workstate"){
   if(!$("plugmem").checked||++memN>3)return;
@@ -438,13 +443,13 @@ async function runTool(text,shown){
 async function send(toolQ){
  if(stop&&!toolQ)return stop.abort();
  stopSpeak();
- const hidden=!!toolQ,q=toolQ||$("box").value.trim();if(!q&&!pendingFile)return;if(!hidden){memN=0;noTool=!pendingFile&&isSmall(q)}
+ const hidden=!!toolQ,q=toolQ||$("box").value.trim();if(!q&&!pendingFile)return;if(!hidden){memN=0;noTool=!pendingFile&&isSmall(q);linuxOK=wantsStart(q)}
  view(false);if(!hist.length)$("chat").textContent="";
  if(!hidden){$("box").value="";grow()}
  const box=el("div","ai");if(!hidden)$("chat").append(el("div","user",q));$("chat").append(box);paint(box,"","");bottom();
  const ctl=stop=new AbortController();bar.classList.add("busy");$("send").innerHTML='<svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></svg>';$("send").ariaLabel="Stop";
  if($("plugmem").checked&&/yaad rakho|^remember\b/i.test(q)){const f=q.replace(/yaad rakho|remember/i,"").trim()||q;if(!mem.some(m=>m.toLowerCase()===f.toLowerCase()))mem.push(f);mem=mem.slice(-50);put("mem",JSON.stringify(mem));memUI();notice("🧠 Yaad rakh liya")}
- const sys=SYSTEM+(noTool&&!hidden?" USER KA YE MESSAGE CHHOTA SALAAM/SAWAL HAI: tool bilkul mat chalao, linux/remember/workstate kuch nahi, purana kaam khud se mat uthao, sirf seedha chhota sa jawab do.":"")+plugins()+($("kb").value.trim()?" Knowledge base: "+$("kb").value.trim():"")+" Today's date/time: "+new Date().toLocaleString("en-IN")+"."+($("agent").value?" "+$("agent").value:"")+(json("skills").filter(x=>x[2]).map(x=>" Skill "+x[0]+": "+x[1]).join(""))+($("custom").value.trim()?" User's custom instruction: "+$("custom").value.trim():"")+($("plugmem").checked&&mem.length?" Things remembered about the user (user maange to yahi batao, khud se bhi kaam mein lao): "+mem.join("; "):"")+($("plugmem").checked&&work.length?" Saved work state, ruka hua kaam: "+work.map(w=>"[Project: "+w.project+" | ho gaya: "+(w.done||"-")+" | bacha hai: "+(w.left||"-")+" | files/jagah: "+(w.files||"-")+"]").join(" ")+" User purana/ruka kaam maange to naya shuru mat karo, yahi purana uthao aur jahan ruka tha wahan se aage badho.":"");
+ const sys=SYSTEM+(!hidden?(linuxOK?" USER NE KAAM START KARNE KO KAHA HAI: zaroorat ho to linux tool chala sakte ho, code chala kar check karo.":" LINUX BAND HAI is message par: user ne kaam start karne ko NAHI kaha, linux tool bilkul mat chalao, code run mat karo. User website/app/code ki baat kare to pehle poochho kya-kya banana hai, uska idea lo, apna sujhaav aur chhota plan do, phir saaf bolo: jab tum 'start karo' bologe tabhi kaam shuru karunga. Usse pehle khud se kaam shuru mat karo."):"")+(noTool&&!hidden?" USER KA YE MESSAGE CHHOTA SALAAM/SAWAL HAI: tool bilkul mat chalao, linux/remember/workstate kuch nahi, purana kaam khud se mat uthao, sirf seedha chhota sa jawab do.":"")+plugins()+($("kb").value.trim()?" Knowledge base: "+$("kb").value.trim():"")+" Today's date/time: "+new Date().toLocaleString("en-IN")+"."+($("agent").value?" "+$("agent").value:"")+(json("skills").filter(x=>x[2]).map(x=>" Skill "+x[0]+": "+x[1]).join(""))+($("custom").value.trim()?" User's custom instruction: "+$("custom").value.trim():"")+($("plugmem").checked&&mem.length?" Things remembered about the user (user maange to yahi batao, khud se bhi kaam mein lao): "+mem.join("; "):"")+($("plugmem").checked&&work.length?" Saved work state, ruka hua kaam: "+work.map(w=>"[Project: "+w.project+" | ho gaya: "+(w.done||"-")+" | bacha hai: "+(w.left||"-")+" | files/jagah: "+(w.files||"-")+"]").join(" ")+" User purana/ruka kaam maange to naya shuru mat karo, yahi purana uthao aur jahan ruka tha wahan se aage badho.":"");
  const msgs=[{role:"system",content:sys},...cleanHist(hist).slice(-20).map(m=>({role:m.role,content:m.content})),{role:"user",content:q||"Look at this file/photo and tell me about it.",...(pendingFile?{file:pendingFile}:{})}];
  const first=$("pick").value,manual=get("pickModel");
  const goodKey=id=>{const k=(get("key_"+id)||"").trim();if(k.length<20||/\s/.test(k))return false;if(id==="gemini")return /^AIza[\w-]{20,}$/.test(k);return true};
