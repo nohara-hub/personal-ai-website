@@ -1,6 +1,6 @@
 // Orin backend. API keys live only in Cloudflare Worker secrets, never in code.
 const ALLOWED = ["https://nohara-hub.github.io", "https://personal-ai-website.godanimeindian.workers.dev"];
-const hits = new Map();
+const hits = new Map(), cool = new Map(); // provider limit par kuch der skip (auto)
 const PROVIDERS = [
   ["gemini", "GEMINI_API_KEY", "", ["gemini-2.5-flash", "gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"]],
   ["groq", "GROQ_API_KEY", "https://api.groq.com/openai/v1", ["qwen/qwen3.8-27b", "openai/gpt-oss-120b"]],
@@ -222,6 +222,7 @@ export default {
     let last = "no key set";
     for (const [id, keyName, base, models] of (only ? PROVIDERS.filter(x => x[0] === only) : PROVIDERS)) {
       if (!env[keyName]) continue;
+      if (!only && cool.get(id) > Date.now()) { last = id + " limit (skip)"; continue; }
       for (const model of (onlyModel&&models.includes(onlyModel)?[onlyModel]:models)) {
         let r;
         try {
@@ -229,7 +230,7 @@ export default {
           else { r = await request(id, base, env[keyName], model, messages, true, web);
           if (r.status === 400) r = await request(id, base, env[keyName], model, messages, false, web); }
         } catch { last = id + " network"; continue; }
-        if (!r.ok) { last = id + " " + r.status; continue; }
+        if (!r.ok) { last = id + " " + r.status; if ([401,402,403,429].includes(r.status)) { if (!only) cool.set(id, Date.now() + (r.status === 429 ? 600000 : 1800000)); break; } continue; }
 
         // headers ke baad bhi 10s tak kuch na aaye to agla model
         const rd = r.body.getReader(), dec = new TextDecoder();
@@ -268,35 +269,52 @@ export default {
   },
 };
 
-// E2B Linux: user ki apni key sirf is request mein aati hai, server par store/log nahi hoti.
+// E2B Linux persistent: user ki key sirf is request mein, store/log nahi. Sandbox ID browser mein rehta hai.
+// Kaam ke baad pause (credit nahi jalta, files/process bache), timeout par bhi pause, kill sirf user ke button se.
 async function linux(req, h, fail) {
-  const { key, command, code, lang } = await req.json().catch(() => ({}));
+  const { key, command, code, lang, sandboxId, action } = await req.json().catch(() => ({}));
   const k = String(key || "").trim();
   if (!/^e2b_[A-Za-z0-9_-]{10,300}$/.test(k)) return fail("Linux nahi hai: sahi E2B key nahi lagi. Settings > Add API key mein apni E2B key lagao.", 400);
+  const api = "https://api.e2b.app", ah = { "Content-Type": "application/json", "X-API-Key": k };
+  const sid = /^[A-Za-z0-9_-]{5,80}$/.test(String(sandboxId || "")) ? String(sandboxId) : "";
+  if (action === "kill") {
+    if (!sid) return fail("Band karne ke liye koi Linux save nahi hai.", 400);
+    const r = await fetch(api + "/sandboxes/" + encodeURIComponent(sid), { method: "DELETE", headers: ah, signal: AbortSignal.timeout(20000) }).catch(() => null);
+    if (r && (r.ok || r.status === 404)) return Response.json({ linux: false, killed: true }, { headers: h });
+    return fail("Linux band nahi hua (E2B " + (r ? r.status : "network") + ").", 502);
+  }
   let cmd = String(command || "").trim();
   if (!cmd && code) {
     const src = String(code).slice(0, 30000), b64 = btoa(unescape(encodeURIComponent(src)));
     const run = { python: ["py", "python3"], py: ["py", "python3"], javascript: ["js", "node"], js: ["js", "node"], bash: ["sh", "bash"], sh: ["sh", "bash"] }[String(lang || "python").toLowerCase()];
     if (!run) return fail("Linux par sirf Python, JavaScript ya Bash code chalega.", 400);
-    cmd = `printf %s '${b64}' | base64 -d > /tmp/orin_code.${run[0]} && timeout 25 ${run[1]} /tmp/orin_code.${run[0]}`;
+    cmd = `mkdir -p ~/orin && printf %s '${b64}' | base64 -d > ~/orin/code.${run[0]} && timeout 120 ${run[1]} ~/orin/code.${run[0]}`;
   }
   if (!cmd) return fail("Linux ke liye command ya code khali hai.", 400);
   if (cmd.length > 40000) return fail("Command bahut lamba hai.", 413);
-  const api = "https://api.e2b.app", ah = { "Content-Type": "application/json", "X-API-Key": k };
   let id = "";
+  const pause = async () => { if (id) await fetch(api + "/sandboxes/" + encodeURIComponent(id) + "/pause", { method: "POST", headers: ah, signal: AbortSignal.timeout(20000) }).catch(() => {}); };
   try {
-    const cr = await fetch(api + "/sandboxes", { method: "POST", headers: ah, signal: AbortSignal.timeout(20000),
-      body: JSON.stringify({ templateID: "base", timeout: 60, secure: true }) });
-    const sb = await cr.json().catch(() => ({}));
-    if (!cr.ok || !sb.sandboxID) return fail("Abhi server par Linux nahi chal raha (E2B " + cr.status + "). Key ya free credit check karo; jab Linux wapas aayega tab code wala kaam hoga.", 502);
+    let sb = null;
+    if (sid) {
+      const cr = await fetch(api + "/v2/sandboxes/" + encodeURIComponent(sid) + "/connect", { method: "POST", headers: ah, signal: AbortSignal.timeout(30000), body: JSON.stringify({ timeout: 3600 }) }).catch(() => null);
+      if (cr && cr.ok) sb = await cr.json().catch(() => null);
+      else if (cr && cr.status !== 404 && cr.status !== 409) return fail("Abhi server par Linux nahi chal raha (E2B " + cr.status + "). Key ya free credit check karo; jab Linux wapas aayega tab code wala kaam hoga.", 502);
+    }
+    if (!sb || !sb.sandboxID) {
+      const cr = await fetch(api + "/sandboxes", { method: "POST", headers: ah, signal: AbortSignal.timeout(30000),
+        body: JSON.stringify({ templateID: "base", timeout: 3600, secure: true, lifecycle: { onTimeout: "pause", autoResume: true } }) });
+      sb = await cr.json().catch(() => ({}));
+      if (!cr.ok || !sb.sandboxID) return fail("Abhi server par Linux nahi chal raha (E2B " + cr.status + "). Key ya free credit check karo; jab Linux wapas aayega tab code wala kaam hoga.", 502);
+    }
     id = sb.sandboxID;
     const payload = new TextEncoder().encode(JSON.stringify({ process: { cmd: "/bin/bash", args: ["-l", "-c", cmd] }, stdin: false }));
     const frame = new Uint8Array(5 + payload.length);
     new DataView(frame.buffer).setUint32(1, payload.length); frame.set(payload, 5);
-    const r = await fetch("https://sandbox.e2b.app/process.Process/Start", { method: "POST", signal: AbortSignal.timeout(40000),
-      headers: { "Content-Type": "application/connect+json", "Connect-Protocol-Version": "1", "Connect-Timeout-Ms": "35000",
+    const r = await fetch("https://sandbox.e2b.app/process.Process/Start", { method: "POST", signal: AbortSignal.timeout(150000),
+      headers: { "Content-Type": "application/connect+json", "Connect-Protocol-Version": "1", "Connect-Timeout-Ms": "140000",
         "E2b-Sandbox-Id": id, "E2b-Sandbox-Port": "49983", "X-Access-Token": sb.envdAccessToken || "" }, body: frame });
-    if (!r.ok) return fail("Abhi server par Linux nahi chal raha (envd " + r.status + ").", 502);
+    if (!r.ok) { await pause(); return Response.json({ error: "Abhi server par Linux nahi chal raha (envd " + r.status + ").", sandboxId: id }, { status: 502, headers: h }); }
     const buf = new Uint8Array(await r.arrayBuffer());
     let out = "", err = "", exitCode = null, rpcError = "";
     const dec = b64 => { try { return decodeURIComponent(escape(atob(b64))) } catch { return atob(b64) } };
@@ -312,12 +330,12 @@ async function linux(req, h, fail) {
       try { walk(JSON.parse(new TextDecoder().decode(buf.slice(off + 5, off + 5 + len)))) } catch {}
       off += 5 + len; if (flags & 2) break;
     }
-    if (rpcError && !out && !err) return fail("Linux par kaam nahi hua: " + rpcError.slice(0, 300), 502);
-    return Response.json({ linux: true, exitCode, stdout: out.slice(0, 8000), stderr: err.slice(0, 8000) }, { headers: h });
+    await pause();
+    if (rpcError && !out && !err) return Response.json({ error: "Linux par kaam nahi hua: " + rpcError.slice(0, 300), sandboxId: id }, { status: 502, headers: h });
+    return Response.json({ linux: true, sandboxId: id, paused: true, exitCode, stdout: out.slice(0, 8000), stderr: err.slice(0, 8000) }, { headers: h });
   } catch (e) {
-    return fail("Abhi server par Linux nahi chal raha. Jab wapas aayega tab code wala kaam hoga.", 502);
-  } finally {
-    if (id) fetch(api + "/sandboxes/" + encodeURIComponent(id), { method: "DELETE", headers: ah }).catch(() => {});
+    await pause();
+    return Response.json({ error: "Abhi server par Linux nahi chal raha. Jab wapas aayega tab code wala kaam hoga.", ...(id ? { sandboxId: id } : {}) }, { status: 502, headers: h });
   }
 }
 
