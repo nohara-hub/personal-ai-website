@@ -295,8 +295,21 @@ function previewBtn(code){
  }catch(e){notice("Record nahi hua: "+e.message)}};
  return wrap;
 }
-const stripTool=x=>String(x||"").replace(/```tool[\s\S]*?(```|$)/g,"").replace(/^\s*\{\s*"name"\s*:[\s\S]*$/,"").trim();
-function paint(box,t,a,done){a=stripTool(a);
+const TOOLNAMES="linux|bash|shell|run|exec|terminal|remember|workstate|weather|wiki|mcp|gh_repos|gh_read|gh_issue";
+const stripTool=x=>{let t=String(x||"");
+ t=t.replace(/<\/?arg_(key|value)>/g,"").replace(/<\/?tool_call>/g,"");
+ t=t.replace(/```(?:tool|json)?\s*\n?\s*\{[\s\S]*?"name"\s*:\s*"(?:linux|bash|shell|run|exec|terminal|remember|workstate|weather|wiki|mcp|gh_repos|gh_read|gh_issue)"[\s\S]*?(```|$)/g,"");
+ t=t.replace(/```tool[\s\S]*?(```|$)/g,"");
+ const i=t.search(new RegExp('\\{\\s*"name"\\s*:\\s*"(?:'+TOOLNAMES+')"'));
+ if(i>=0)t=t.slice(0,i);
+ t=t.replace(/^\s*"?Tool result:[\s\S]*$/,"");
+ return t.trim()};
+const isToolJunk=x=>{const t=String(x||"").trim();return !t||/^"?Tool result:/.test(t)||t==="Kaam kar raha hoon…"||/^"?Error: (Expected|No such tool)/.test(t)};
+// model ko bheji history saaf: purane tool JSON / Tool result / error hata do, warna model wahi galti dohrata hai
+const cleanHist=h=>h.filter(m=>!m.hidden&&!isToolJunk(m.content)).map(m=>({...m,content:stripTool(m.content)})).filter(m=>m.content);
+const isSmall=q=>{const t=String(q||"").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu," ").replace(/\s+/g," ").trim();
+ return /^(hi+|hello+|hey+|hii+|namaste|namaskar|salaam|assalamualaikum|kaise ho|kaisa hai|kaisi ho|kya haal( hai)?|kya hal( hai)?|how are you|thanks|thank you|shukriya|dhanyavaad|ok|okay|theek hai|thik hai|bye|alvida|good (morning|afternoon|evening|night)|suprabhat|shubh ratri|aur batao|kya kar rahe ho|kya kar rhe ho)( bhai| dost| orin)?$/.test(t)};
+function paint(box,t,a,done){a=stripTool(a);t=stripTool(t);
  a=a.replace(/<(think|thought)>([\s\S]*?)(<\/\1>|$)/g,(_,x,s)=>{t+=s;return""});
  const open=box.querySelector("details")?.open??false;
  const head=done?"Thought":"Thinking…";
@@ -308,8 +321,9 @@ const bottom=()=>$("chat").scrollTop=1e9;
 function draw(){
  const c=$("chat");c.textContent="";
  for(const m of hist){
-  if(m.hidden||/^Tool result:/.test(m.content||""))continue;
-  const d=el("div",m.role==="user"?"user":"ai",stripTool(m.content));c.append(d);
+  if(m.hidden||isToolJunk(m.content))continue;
+  const shown=stripTool(m.content);if(!shown)continue;
+  const d=el("div",m.role==="user"?"user":"ai",shown);c.append(d);
   if(m.role!=="user")paint(d,m.think||"",m.content,true);
  }
  if(!hist.length){
@@ -359,25 +373,34 @@ function chunk(j){
  return{t,a};
 }
 let depth=0;
+const aliasTool=n=>({bash:"linux",shell:"linux",run:"linux",exec:"linux",terminal:"linux",python:"linux"}[String(n||"").toLowerCase()]||n);
 function parseTool(text){
- const fence=text.match(/```tool\s*\n?([\s\S]*?)(```|$)/);
- let raw=fence?fence[1].trim():"";
- if(!raw){const i=text.indexOf('{"name"');if(i<0)return null;raw=text.slice(i).trim()}
+ text=String(text||"");
+ // GLM jaisa format: naam<arg_key>command</arg_key><arg_value>ls</arg_value>
+ if(text.includes("<arg_key>")&&!text.includes('{"name"')){
+  const nm=(text.match(/(?:<tool_call>\s*)?([A-Za-z_][\w-]*)\s*<arg_key>/)||[])[1];
+  if(nm){const args={};for(const m of text.matchAll(/<arg_key>([\s\S]*?)<\/arg_key>\s*<arg_value>([\s\S]*?)<\/arg_value>/g))args[m[1].trim()]=m[2].trim();
+   if(Object.keys(args).length)return{name:aliasTool(nm),args}}}
+ text=text.replace(/<\/arg_value>\s*<arg_key>/g,'","').replace(/<arg_key>/g,'"').replace(/<\/arg_key>\s*<arg_value>/g,'":"').replace(/<\/arg_value>/g,'"').replace(/<\/?tool_call>/g,"");
+ const fence=text.match(/```(?:tool|json)?\s*\n?\s*(\{[\s\S]*?)(```|$)/);
+ let raw=fence&&/"name"\s*:/.test(fence[1])?fence[1].trim():"";
+ if(!raw){const i=text.search(/\{\s*"name"\s*:/);if(i<0)return null;raw=text.slice(i).trim()}
  const fixStrings=x=>{let o="",inS=false,esc=false;for(const ch of x){if(inS&&!esc&&ch==="\n"){o+="\\n";continue}if(inS&&!esc&&ch==="\t"){o+="\\t";continue}o+=ch;if(esc)esc=false;else if(ch==="\\"&&inS)esc=true;else if(ch==='"')inS=!inS}return o};
  for(const cand of [raw,fixStrings(raw),fixStrings(raw).replace(/,\s*([}\]])/g,"$1")]){
-  try{const j=JSON.parse(cand);if(j&&j.name)return{name:j.name,args:j.args||j}}catch{}
+  try{const j=JSON.parse(cand);if(j&&j.name)return{name:aliasTool(j.name),args:j.args||j}}catch{}
  }
  // toota JSON salvage: naam + code/command/lang alag se nikalo
  const nm=(raw.match(/"name"\s*:\s*"([\w-]+)"/)||[])[1];if(!nm)return null;
  const field=f=>{const m=raw.match(new RegExp('"'+f+'"\\s*:\\s*"([\\s\\S]*?)"\\s*(?:,|\\})'));if(!m)return"";try{return JSON.parse('"'+m[1].replace(/\n/g,"\\n")+'"')}catch{return m[1].replace(/\\n/g,"\n").replace(/\\"/g,'"')}};
  const args={};for(const f of["code","command","lang","city","query","repo","path","title","body","server","tool","fact","project","done","left","files"]) {const v=field(f);if(v)args[f]=v}
  // python3 -c "..." wali lambi command ko code bana do
- if(nm==="linux"&&args.command&&!args.code){const m=args.command.match(/python3?\s+-c\s+["']([\s\S]+)["']\s*$/);if(m){args.code=m[1];args.lang="python";delete args.command}}
- return{name:nm,args};
+ if(aliasTool(nm)==="linux"&&args.command&&!args.code){const m=args.command.match(/python3?\s+-c\s+["']([\s\S]+)["']\s*$/);if(m){args.code=m[1];args.lang="python";delete args.command}}
+ return{name:aliasTool(nm),args};
 }
-let memN=0;
+let memN=0,noTool=false;
 function memBubble(txt){const d=el("div","ai",txt);$("chat").append(d);hist.push({role:"assistant",content:txt});hist=hist.slice(-40);save();bottom()}
 async function runTool(text,shown){
+ if(noTool){depth=0;return} // chhota salaam/sawal: tool bilkul band
  const tool=parseTool(text);if(!tool){depth=0;return}
  const chat=cur;let out;const{name,args}=tool;
  if(name==="remember"||name==="workstate"){
@@ -414,14 +437,14 @@ async function runTool(text,shown){
 async function send(toolQ){
  if(stop&&!toolQ)return stop.abort();
  stopSpeak();
- const hidden=!!toolQ,q=toolQ||$("box").value.trim();if(!q&&!pendingFile)return;if(!hidden)memN=0;
+ const hidden=!!toolQ,q=toolQ||$("box").value.trim();if(!q&&!pendingFile)return;if(!hidden){memN=0;noTool=!pendingFile&&isSmall(q)}
  view(false);if(!hist.length)$("chat").textContent="";
  if(!hidden){$("box").value="";grow()}
  const box=el("div","ai");if(!hidden)$("chat").append(el("div","user",q));$("chat").append(box);paint(box,"","");bottom();
  const ctl=stop=new AbortController();bar.classList.add("busy");$("send").innerHTML='<svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></svg>';$("send").ariaLabel="Stop";
  if($("plugmem").checked&&/yaad rakho|^remember\b/i.test(q)){const f=q.replace(/yaad rakho|remember/i,"").trim()||q;if(!mem.some(m=>m.toLowerCase()===f.toLowerCase()))mem.push(f);mem=mem.slice(-50);put("mem",JSON.stringify(mem));memUI();notice("🧠 Yaad rakh liya")}
- const sys=SYSTEM+plugins()+($("kb").value.trim()?" Knowledge base: "+$("kb").value.trim():"")+" Today's date/time: "+new Date().toLocaleString("en-IN")+"."+($("agent").value?" "+$("agent").value:"")+(json("skills").filter(x=>x[2]).map(x=>" Skill "+x[0]+": "+x[1]).join(""))+($("custom").value.trim()?" User's custom instruction: "+$("custom").value.trim():"")+($("plugmem").checked&&mem.length?" Things remembered about the user (user maange to yahi batao, khud se bhi kaam mein lao): "+mem.join("; "):"")+($("plugmem").checked&&work.length?" Saved work state, ruka hua kaam: "+work.map(w=>"[Project: "+w.project+" | ho gaya: "+(w.done||"-")+" | bacha hai: "+(w.left||"-")+" | files/jagah: "+(w.files||"-")+"]").join(" ")+" User purana/ruka kaam maange to naya shuru mat karo, yahi purana uthao aur jahan ruka tha wahan se aage badho.":"");
- const msgs=[{role:"system",content:sys},...hist.slice(-20).map(m=>({role:m.role,content:m.content})),{role:"user",content:q||"Look at this file/photo and tell me about it.",...(pendingFile?{file:pendingFile}:{})}];
+ const sys=SYSTEM+(noTool&&!hidden?" USER KA YE MESSAGE CHHOTA SALAAM/SAWAL HAI: tool bilkul mat chalao, linux/remember/workstate kuch nahi, purana kaam khud se mat uthao, sirf seedha chhota sa jawab do.":"")+plugins()+($("kb").value.trim()?" Knowledge base: "+$("kb").value.trim():"")+" Today's date/time: "+new Date().toLocaleString("en-IN")+"."+($("agent").value?" "+$("agent").value:"")+(json("skills").filter(x=>x[2]).map(x=>" Skill "+x[0]+": "+x[1]).join(""))+($("custom").value.trim()?" User's custom instruction: "+$("custom").value.trim():"")+($("plugmem").checked&&mem.length?" Things remembered about the user (user maange to yahi batao, khud se bhi kaam mein lao): "+mem.join("; "):"")+($("plugmem").checked&&work.length?" Saved work state, ruka hua kaam: "+work.map(w=>"[Project: "+w.project+" | ho gaya: "+(w.done||"-")+" | bacha hai: "+(w.left||"-")+" | files/jagah: "+(w.files||"-")+"]").join(" ")+" User purana/ruka kaam maange to naya shuru mat karo, yahi purana uthao aur jahan ruka tha wahan se aage badho.":"");
+ const msgs=[{role:"system",content:sys},...cleanHist(hist).slice(-20).map(m=>({role:m.role,content:m.content})),{role:"user",content:q||"Look at this file/photo and tell me about it.",...(pendingFile?{file:pendingFile}:{})}];
  const first=$("pick").value,manual=get("pickModel");
  const goodKey=id=>{const k=(get("key_"+id)||"").trim();if(k.length<20||/\s/.test(k))return false;if(id==="gemini")return /^AIza[\w-]{20,}$/.test(k);return true};
  const SERVER=["gemini","groq","zai","openrouter","mistral","cerebras","cloudflare"];
@@ -457,12 +480,13 @@ async function send(toolQ){
  }
  const sent=pendingFile;pendingFile=null;$("attach").classList.remove("on");$("box").placeholder="Type a message";$("file").value="";stop=null;bar.classList.remove("busy");$("send").innerHTML=sendIcon;$("send").ariaLabel="Send";grow();
  if(!box.isConnected)return; // बीच में दूसरी चैट खोल ली
- const raw=a,shown=a?paint(box,t,a,true):(stripTool(a)?"":"");
+ const raw=a;if(noTool&&!stripTool(a))a="Hi! Main theek hoon, tum kaise ho? Kuch kaam ho to bolo.";
+ const shown=a?paint(box,t,a,true):"";
  if(shown||/```tool|"name"\s*:\s*"/.test(raw)){
   box.append(el("small","",label));
   if(error&&!shown&&!ctl.signal.aborted)box.append(el("small","err",error));
   if(get("autospeak")==="1")box.querySelector(".say").click();
-  hist.push({role:"user",content:q+(sent?" [file: "+sent.name+"]":""),...(hidden?{hidden:1}:{})},{role:"assistant",content:shown||"Kaam kar raha hoon…",think:t.slice(0,3000)});hist=hist.slice(-40);save();runTool(raw,shown);
+  hist.push({role:"user",content:q+(sent?" [file: "+sent.name+"]":""),...(hidden?{hidden:1}:{})},{role:"assistant",content:shown,think:t.slice(0,3000)});hist=hist.slice(-40);save();runTool(raw,shown);
   const u=JSON.parse(get("use","{}")),day=new Date().toLocaleDateString("en-CA");put("use",JSON.stringify({d:day,n:(u.d===day?u.n:0)+1}));
   if(document.hidden&&get("notify")&&window.Notification?.permission==="granted")navigator.serviceWorker?.ready.then(r=>r.showNotification("Orin",{body:"Reply ready"}));
  }else{box.className="err";box.textContent=ctl.signal.aborted?"Rok diya.":error||"Jawab nahi aaya.";if(!hidden){$("box").value=q;grow()}}
