@@ -390,18 +390,18 @@ async function send(){
  const msgs=[{role:"system",content:sys},...hist.slice(-20).map(m=>({role:m.role,content:m.content})),{role:"user",content:q||"Look at this file/photo and tell me about it.",...(pendingFile?{file:pendingFile}:{})}];
  const first=$("pick").value,manual=get("pickModel");
  let tries,error="";
- if(manual){const[id,model]=manual.split("|");if(id!=="cloudflare"&&!get("key_"+id)){tries=[];error="Is model ki key nahi lagi hai. Add API key mein jaakar key lagao, tabhi yehi AI baat karega."}else tries=[[id,model]]}
+ if(manual){const[id,model]=manual.split("|");tries=get("key_"+id)?[[id,model]]:[["server",id,model]]}
  else if(first==="auto"){tries=[...Object.keys(P).filter(i=>get("key_"+i)).flatMap(i=>P[i].m.map(m=>[i,m]))];const cu=JSON.parse(get("customAI","{}"));if(get("key_custom")&&cu.u&&cu.m)tries.push(["custom",cu.m]);tries.push(["free"])}
  else if(first==="free")tries=[["free"]];
  else if(first==="custom"){const cu=JSON.parse(get("customAI","{}"));if(!get("key_custom")||!cu.u||!cu.m){tries=[];error="Custom AI ke liye naam, API URL, model aur key, chaaron chahiye."}else tries=[["custom",cu.m]]}
- else if(first!=="cloudflare"&&!get("key_"+first)){tries=[];error="Is AI ki key nahi lagi hai. Add API key mein jaakar key lagao, tabhi yehi AI baat karega."}
+ else if(!get("key_"+first))tries=[["server",first]];
  else tries=P[first].m.map(m=>[first,m]);
  let t="",a="",label="",wait=false;
- for(const[id,model]of tries){
+ for(const[id,model,model2]of tries){
   try{
-   const r=(id==="free"||id==="cloudflare")?await fetch(API,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:msgs,web:$("plugweb").checked,...(id==="cloudflare"&&{provider:"cloudflare"})})}):await direct(id,model,msgs,ctl.signal);
+   const r=(id==="free"||id==="server")?await fetch(API,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:msgs,web:$("plugweb").checked,...(id==="server"&&{provider:model,...(model2&&{model:model2})})})}):await direct(id,model,msgs,ctl.signal);
    if(!r.ok){const d=await r.json().catch(()=>({}));error=(id==="free"&&d.error)||(id==="free"?"Free":id==="custom"?(JSON.parse(get("customAI","{}")).n||"Custom AI"):P[id].n)+": "+why(r.status);continue}
-   label=(first==="auto"?"Auto · ":"")+(id==="free"?"Free":(id==="custom"?(JSON.parse(get("customAI","{}")).n||"Custom AI"):P[id].n)+" · "+model);
+   label=(first==="auto"?"Auto · ":"")+(id==="free"||id==="server"?"Free":(id==="custom"?(JSON.parse(get("customAI","{}")).n||"Custom AI"):P[id].n)+" · "+model);
    await stream(r,j=>{
     if(j.m)label=j.m;if(j.e)error=j.e;
     const c="t"in j||"a"in j?j:chunk(j);t+=c.t||"";a+=c.a||"";

@@ -209,9 +209,9 @@ export default {
     }
     const raw = await req.text();
     if (raw.length > 7000000) return fail("This chat is too long. Start a new chat.", 413);
-    let messages, web=false, only="";
+    let messages, web=false, only="", onlyModel="";
     try {
-      const body=JSON.parse(raw); web=!!body.web; only=body.provider||""; messages = body.messages
+      const body=JSON.parse(raw); web=!!body.web; only=body.provider||""; onlyModel=body.model||""; messages = body.messages
         .filter(m => ["system", "user", "assistant"].includes(m.role) && typeof m.content === "string")
         .map(m => m.file?.data && m.file.data.length < 6000000 ? m : { role: m.role, content: m.content });
       messages = [...messages.filter(m => m.role === "system").slice(0, 1), ...messages.filter(m => m.role !== "system").slice(-21)];
@@ -221,7 +221,7 @@ export default {
     let last = "no key set";
     for (const [id, keyName, base, models] of (only ? PROVIDERS.filter(x => x[0] === only) : PROVIDERS)) {
       if (!env[keyName]) continue;
-      for (const model of models) {
+      for (const model of (onlyModel&&models.includes(onlyModel)?[onlyModel]:models)) {
         let r;
         try {
           if (id === "cloudflare") r = { ok: true, body: await env.AI.run(model, { messages: messages.map(m => ({ role: m.role, content: m.content })), stream: true }) };
