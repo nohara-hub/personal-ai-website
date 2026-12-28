@@ -305,7 +305,7 @@ const stripTool=x=>{let t=String(x||"");
  if(i>=0)t=t.slice(0,i);
  t=t.replace(/^\s*"?Tool result:[\s\S]*$/,"");
  return t.trim()};
-const isToolJunk=x=>{const t=String(x||"").trim();return !t||/^"?Tool result:/.test(t)||t==="Kaam kar raha hoon…"||/^"?Error: (Expected|No such tool)/.test(t)};
+const isToolJunk=x=>{const t=String(x||"").trim();return !t||/\[object (PointerEvent|MouseEvent|Event)\]/.test(t)||/^"?Tool result:/.test(t)||t==="Kaam kar raha hoon…"||/^"?Error: (Expected|No such tool)/.test(t)};
 // model ko bheji history saaf: purane tool JSON / Tool result / error hata do, warna model wahi galti dohrata hai
 const cleanHist=h=>h.filter(m=>!m.hidden&&!isToolJunk(m.content)).map(m=>({...m,content:stripTool(m.content)})).filter(m=>m.content);
 const isSmall=q=>{const t=String(q||"").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu," ").replace(/\s+/g," ").trim();
@@ -441,6 +441,7 @@ async function runTool(text,shown){
  depth++;send("Tool result (ye user ko nahi dikha, ab saaf jawab do, raw JSON mat dikhao):\n"+JSON.stringify(out).slice(0,8000));
 }
 async function send(toolQ){
+ if(typeof toolQ!=="string")toolQ=null;
  if(stop&&!toolQ)return stop.abort();
  stopSpeak();
  const hidden=!!toolQ,q=toolQ||$("box").value.trim();if(!q&&!pendingFile)return;if(!hidden){memN=0;noTool=!pendingFile&&isSmall(q);linuxOK=wantsStart(q)}
@@ -574,6 +575,12 @@ for(const[id,p]of Object.entries(P)){
  s.querySelector("[data-kill]").onclick=async e=>{const k=get("key_e2b"),id=get("e2b_sandbox");if(!k||!id)return notice("Band karne ke liye koi Linux save nahi hai");if(!confirm("Linux band (kill) kar dein? Uske andar ki files mit jayengi."))return;e.target.disabled=true;try{const r=await fetch(API.replace("/api/chat","/api/linux"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:k,sandboxId:id,action:"kill"})}),d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Band nahi hua");put("e2b_sandbox","");show();notice("Linux band ho gaya")}catch(err){notice("Linux band nahi hua: "+err.message)}finally{e.target.disabled=false}};
  s.querySelector("[data-test]").onclick=async e=>{const k=get("key_e2b");if(!k)return notice("Pehle E2B key lagao");e.target.disabled=true;st.textContent="Linux test ho raha hai…";try{const r=await fetch(API.replace("/api/chat","/api/linux"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:k,sandboxId:get("e2b_sandbox"),command:"echo Orin-Linux-OK && uname -s"})}),d=await r.json().catch(()=>({}));if(d.sandboxId)put("e2b_sandbox",d.sandboxId);if(!r.ok)throw Error(d.error||"Linux nahi chala");st.textContent="Linux chal raha hai ✓ "+String(d.stdout||"").trim().replace(/\n/g," ")+" · pause ho gaya, files bachi hain"}catch(err){st.textContent="Linux nahi chal raha: "+err.message}finally{e.target.disabled=false}};
  show();$("set").append(s)}
+{const s=el("section","");s.innerHTML=`<b>Kaggle GPU (token)</b> <small></small><p class="note">GPU notebook chalane ke liye Kaggle token seedha yahan paste karo, file upload nahi karna. Token Kaggle site par Settings &gt; API se milega. Token sirf is phone mein rehta hai, chat mein kabhi mat bhejo.</p><input type="password" placeholder="Kaggle token paste karo" autocomplete="off"><button type="button" data-save>Save token, check karke jodo</button><button type="button" data-remove>Remove token</button>`;
+ const i=s.querySelector("input"),st=s.querySelector("small");
+ const show=()=>st.textContent=json("conns").some(c=>String(c[1]).includes("kaggle.com"))?"Kaggle juda hai ✓ token laga hai":"Kaggle nahi juda, token nahi laga";
+ s.querySelector("[data-save]").onclick=async e=>{const v=i.value.trim();if(!v)return notice("Pehle Kaggle token paste karo");if(!window.addMcp)return notice("Connectors page se Kaggle GPU jodo");e.target.disabled=true;await window.addMcp("Kaggle GPU","https://www.kaggle.com/mcp",v);i.value="";show();e.target.disabled=false};
+ s.querySelector("[data-remove]").onclick=()=>{i.value="";put("conns",JSON.stringify(json("conns").filter(c=>!String(c[1]).includes("kaggle.com"))));show();notice("Kaggle token hata diya")};
+ show();$("set").append(s)}
 $("pick").value=get("pick","auto");if(!$("pick").value){const old=get("pick")||"";if(old.includes("|")){put("pickModel",old);$("pick").value=old.split("|")[0]}else $("pick").value="auto"}
 function modelUI(){const pk=$("pick"),manual=get("pickModel");
  $("modelbtn").textContent="⇄ "+(manual?manual.split("|")[1]:"Auto model")+" ▾";
@@ -584,7 +591,7 @@ function modelUI(){const pk=$("pick"),manual=get("pickModel");
  const cu=JSON.parse(get("customAI","{}"));if(cu.m)add(cu.m,"custom|"+cu.m,cu.n||"Custom AI");}
 $("modelbtn").onclick=()=>{$("modellist").hidden=!$("modellist").hidden;modelUI()};
 $("pick").onchange=()=>{put("pick",$("pick").value);put("pickModel","");modelUI()};modelUI();
-$("send").onclick=send;$("box").oninput=grow;
+$("send").onclick=()=>send();$("box").oninput=grow;
 $("new").onclick=()=>openChat();$("burger").onclick=()=>menu(true);$("shade").onclick=()=>menu(false);
 $("keys").onclick=()=>{menu(false);view(true)};
 
@@ -839,7 +846,7 @@ function dirDetail(e){const[n,d,u,dom,tk]=e;if(tk)return openForm(n,u);openDetai
 function openForm(pn,pu){openDetailFor=null;show({name:pn||"Custom connector",desc:"Any remote MCP server. Enter a name, then the URL. Token sirf tab jab server maange (Kaggle: Settings > API se token). Token isi phone mein rehta hai, chat mein kabhi mat bhejo.",on:false,field:{ph:"MCP URL (https://...)"},main:{t:"Check karke jodo",f:async u=>{await addMcp(nm.value.trim()||pn||"Custom",u,tok.value.trim())}},note:"Token optional hai. The server is checked before adding."});
  const nm=el("input","");nm.placeholder="Naam";nm.value=pn||"";const urlIn=det.querySelector("input");urlIn.before(nm);if(pu)urlIn.value=pu;
  const tok=el("input","");tok.type="password";tok.placeholder="Token (optional)";tok.autocomplete="off";tok.setAttribute("aria-label","Token");urlIn.after(tok)}
-window.openForm=openForm;
+window.openForm=openForm;window.addMcp=addMcp;
 const prow=(dom,n,d,on,f)=>{const it=el("button","it");it.type="button";const txt=el("span","",n);txt.append(p(d));const act=el("span","cact",on?"View":"Connect");it.append(lg(dom,n),txt,act);it.setAttribute("aria-label",n+", "+(on?"connected, view":"connect"));it.addEventListener("click",e=>{e.preventDefault();f()});return it};
 let tab="avail";const ctabs=el("div","ctabs");const tA=btn("Available",()=>{tab="avail";draw()}),tC=btn("Connected",()=>{tab="conn";draw()});ctabs.append(tA,tC);
 const draw=()=>{tA.className=tab==="avail"?"on":"";tC.className=tab==="conn"?"on":"";out.textContent="";const q=search.value.toLowerCase(),groups={},hit=(...a)=>a.join(" ").toLowerCase().includes(q);
