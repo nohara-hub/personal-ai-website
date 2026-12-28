@@ -732,7 +732,7 @@ fetch(SB+"/auth/v1/user",{headers:sbH()}).then(r=>r.ok?r.json():null).catch(()=>
 else if(location.hash.includes("error_description")){notice("Login fail: "+new URLSearchParams(location.hash.slice(1)).get("error_description"),8000);history.replaceState(null,"",location.pathname)}
 
 $("login").onclick=async()=>{
- if(sbUser){if(confirm("Log out? Chats on this device will be removed.")){["chats","chat","curId","sbUser","ghtoken","ghuser"].forEach(k=>put(k,""));location.reload()}return}
+ if(sbUser){if(confirm("Log out? Chats on this device will be removed.")){["chats","chat","curId","sbUser","ghtoken","ghuser","conns"].forEach(k=>put(k,""));location.reload()}return}
  const email=prompt("Enter your email and we will send a code"); if(!email)return;
  let r=await fetch(SB+"/auth/v1/otp",{method:"POST",headers:sbH(),body:JSON.stringify({email,create_user:true})});
  if(!r.ok){notice("Could not send the code, check the email");return}
@@ -748,7 +748,7 @@ $("login").onclick=async()=>{
 const css=el("style","",`.set{border:1px solid var(--l);border-radius:16px;background:var(--s);overflow:hidden}.set>details,.set>.it{margin:0;border-top:1px solid var(--l);color:var(--t);font-size:16px}.set>:first-child{border-top:0}.set summary,.it{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 16px}.set summary::after{margin-left:auto}.set details>div{border:0;margin:0;padding:0 16px 14px;white-space:normal;display:flex;flex-direction:column;gap:8px;align-items:flex-start}.it span{flex:1;min-width:0;line-height:1.35}.it small{line-height:1.4}.tile{width:40px;height:40px;border-radius:12px;background:var(--bg);display:grid;place-items:center;font-weight:700;flex:none}.page h3{font-size:15px;color:var(--d);margin-top:20px}.page .it button{min-width:44px;background:var(--bg)}.page .it button:disabled{opacity:.55;cursor:default;font-size:13px}`);document.head.append(css);
 const btn=(t,f)=>{const b=el("button","",t);b.onclick=f;return b},p=t=>el("small","",t);
 const today=()=>new Date().toLocaleDateString("en-CA");
-const logout=()=>{if(!confirm("Log out? Chats on this device will be removed. Synced chats come back when you log in."))return false;["chats","chat","curId","sbUser","ghtoken","ghuser"].forEach(k=>put(k,""));location.reload();return true};
+const logout=()=>{if(!confirm("Log out? Chats on this device will be removed. Synced chats come back when you log in."))return false;["chats","chat","curId","sbUser","ghtoken","ghuser","conns"].forEach(k=>put(k,""));location.reload();return true};
 const off=()=>"Not available yet. ";
 // Settings: ek grouped list
 const pg=$("pg-settings"),list=el("div","set");
