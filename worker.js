@@ -333,7 +333,7 @@ async function linux(req, h, fail) {
     }
     await pause();
     if (rpcError && !out && !err) return Response.json({ error: "Linux par kaam nahi hua: " + rpcError.slice(0, 300), sandboxId: id }, { status: 502, headers: h });
-    return Response.json({ linux: true, sandboxId: id, paused: true, exitCode, stdout: out.slice(0, 8000), stderr: err.slice(0, 8000) }, { headers: h });
+    return Response.json({ linux: true, sandboxId: id, paused: true, exitCode, stdout: out.slice(0, 20000), stderr: err.slice(0, 20000) }, { headers: h });
   } catch (e) {
     await pause();
     return Response.json({ error: "Abhi server par Linux nahi chal raha. Jab wapas aayega tab code wala kaam hoga.", ...(id ? { sandboxId: id } : {}) }, { status: 502, headers: h });
@@ -353,7 +353,7 @@ function pcmToWav(pcm, rate) {
 
 async function mcp(url, tool, args, token) {
   let session;
-  const signal = AbortSignal.timeout(10000);
+  const signal = AbortSignal.timeout(30000);
   const rpc = async (method, params, id) => {
     const r = await fetch(url, { method: "POST", signal, redirect: "manual",
       headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...(token && { Authorization: "Bearer " + String(token).slice(0, 600) }), ...(session && { "Mcp-Session-Id": session }) },
@@ -370,6 +370,6 @@ async function mcp(url, tool, args, token) {
   };
   await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "orin", version: "1" } }, 1);
   await rpc("notifications/initialized");
-  if (tool) return { result: JSON.stringify(await rpc("tools/call", { name: String(tool), arguments: args || {} }, 2)).slice(0, 8000) };
-  return { tools: (await rpc("tools/list", {}, 2)).tools.slice(0, 40).map(t => (String(t.name) + "(" + Object.keys(t.inputSchema?.properties || {}).join(",") + ")").slice(0, 200)) };
+  if (tool) return { result: JSON.stringify(await rpc("tools/call", { name: String(tool), arguments: args || {} }, 2)).slice(0, 20000) };
+  return { tools: (await rpc("tools/list", {}, 2)).tools.slice(0, 100).map(t => { const pr = t.inputSchema?.properties || {}; const inner = pr.request?.properties ? "request:{" + Object.keys(pr.request.properties).filter(k => !k.endsWith("Nullable") && !k.startsWith("has")).join(",") + "}" : Object.keys(pr).join(","); return (String(t.name) + "(" + inner + ")").slice(0, 300); }) };
 }
