@@ -104,7 +104,7 @@ html,body{overscroll-behavior:none}#chat{overscroll-behavior:contain}</style>
 <button id="send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
 </div><div id="recbar" hidden>
 <button id="recdel" aria-label="Discard recording"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button>
-<span id="rectime">0:00</span><div id="wave" aria-hidden="true"></div><span id="recmsg" hidden>Transcribing…</span>
+<span id="rectime">0:00</span><div id="wave" aria-hidden="true"></div><span id="recmsg" hidden>Awaaz ko text bana raha hoon…</span>
 <button id="recstop" aria-label="Stop and review the text"><svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></svg></button>
 <button id="recsend" aria-label="Stop and send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
 </div></footer>
@@ -619,15 +619,15 @@ for(let i=0;i<LV;i++){const b=document.createElement("i");$("wave").append(b);ba
 let mic=null,micOpening=false,sttCtl=null;
 // Bolte waqt live text (sirf preview). Final text Gemini hi banata hai, isliye ye atke to bhi buttons chalte rahenge.
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-const liveBox=el("div"),liveBtn=el("button","act");let sr=null;
+const liveBox=el("div"),liveBtn=el("button","act");let sr=null,liveText="";
 liveBox.style.cssText="padding:6px 12px;opacity:.75;max-height:6em;overflow:auto";liveBox.hidden=true;
 const liveLabel=()=>liveBtn.textContent="Live text: "+(get("livestt")==="1"?"ON":"OFF");
 function liveStop(){const r=sr;sr=null;try{r?.abort()}catch{}liveBox.hidden=true;liveBtn.hidden=true}
 function liveStart(){
  liveBtn.hidden=!SR;liveLabel();if(!SR||get("livestt")!=="1")return;
  try{const r=sr=new SR();r.lang="hi-IN";r.continuous=true;r.interimResults=true;
-  r.onresult=e=>{liveBox.textContent=[...e.results].map(x=>x[0].transcript).join(" ");liveBox.scrollTop=liveBox.scrollHeight};
-  r.onerror=()=>{liveBox.textContent="Live text yahan nahi chala. Recording jaari hai."};
+  r.onresult=e=>{liveText=[...e.results].map(x=>x[0].transcript).join(" ").trim();liveBox.textContent=liveText;liveBox.scrollTop=liveBox.scrollHeight};
+  r.onerror=e=>{liveBox.textContent="Live text nahi chala ("+(e.error||"error")+"). Recording jaari hai, bolte raho."};
   liveBox.textContent="…";liveBox.hidden=false;r.start()}catch{liveBox.hidden=true}
 }
 liveBtn.onclick=()=>{put("livestt",get("livestt")==="1"?"0":"1");const on=get("livestt")==="1";liveStop();liveStart();if(!on)liveBox.hidden=true};
@@ -638,7 +638,10 @@ function recUI(s){ // "off" | "rec" | "busy"
  $("recstop").hidden=$("recsend").hidden=s!=="rec";
 }
 async function startRec(){
- if(mic||micOpening||sttCtl)return;micOpening=true;
+ if(mic)return notice("Recording pehle se chal rahi hai, bolo");
+ if(micOpening)return notice("Mic khul raha hai… Allow aaye to Allow dabao",6000);
+ if(sttCtl)return notice("Pehli awaaz ka text ban raha hai, thoda ruko",6000);
+ micOpening=true;notice("Mic khul raha hai… Allow aaye to Allow dabao",6000);liveText="";
  let stream=null;
  try{
   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error("support");
@@ -647,11 +650,12 @@ async function startRec(){
   let rec;try{rec=new MediaRecorder(stream,{...(type&&{mimeType:type}),audioBitsPerSecond:32000})}catch{rec=new MediaRecorder(stream)}
   const m={rec,stream,chunks:[],segs:[],t0:Date.now(),cut:Date.now()};
   rec.ondataavailable=e=>{if(e.data.size)first.push(e.data)};const first=m.chunks;
-  try{const AC=window.AudioContext||window.webkitAudioContext;m.ctx=new AC();m.an=m.ctx.createAnalyser();m.an.fftSize=256;m.buf=new Uint8Array(256);m.ctx.createMediaStreamSource(stream).connect(m.an)}catch{m.an=null}
+  try{const AC=window.AudioContext||window.webkitAudioContext;m.ctx=new AC();m.an=m.ctx.createAnalyser();m.an.fftSize=256;m.buf=new Uint8Array(256);m.ctx.createMediaStreamSource(stream).connect(m.an);m.ctx.resume?.().catch(()=>{})}catch{m.an=null}
   mic=m;levels.fill(0);rec.start(250);
-  $("rectime").textContent="0:00";recUI("rec");liveStart();
+  stream.getAudioTracks().forEach(t=>t.onended=()=>{if(mic===m){notice("Mic band ho gaya. Doosri app mic use kar rahi ho to use band karke phir try karo",8000);endRec("cancel")}});
+  $("rectime").textContent="0:00";recUI("rec");$("toast").hidden=true;liveStart();
   m.timer=setInterval(()=>{const s=Math.floor((Date.now()-m.t0)/1000);$("rectime").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");if(s>=600)return endRec("text");
-   if(Date.now()-m.cut>45000){const old=m.rec,part=m.chunks,next=new MediaRecorder(stream,{mimeType:old.mimeType,audioBitsPerSecond:32000});const fresh=m.chunks=[];m.cut=Date.now();next.ondataavailable=e=>{if(e.data.size)fresh.push(e.data)};m.segs.push(new Promise(ok=>{old.onstop=()=>ok(new Blob(part,{type:old.mimeType}))}));m.rec=next;next.start(250);old.stop()}},500);
+   if(Date.now()-m.cut>45000){try{const old=m.rec,part=m.chunks,next=new MediaRecorder(stream,{...(old.mimeType&&{mimeType:old.mimeType}),audioBitsPerSecond:32000});const fresh=m.chunks=[];m.cut=Date.now();next.ondataavailable=e=>{if(e.data.size)fresh.push(e.data)};m.segs.push(new Promise(ok=>{old.onstop=()=>ok(new Blob(part,{type:old.mimeType}))}));m.rec=next;next.start(250);old.stop()}catch{m.cut=Date.now()}}},500);
   let last=0;
   const loop=now=>{if(mic!==m)return;
    if(now-last>60){last=now;let v=0;
@@ -663,12 +667,12 @@ async function startRec(){
   stream?.getTracks().forEach(t=>t.stop());
   const n=e.name||"";
   let msg;
-  if(e.message==="support")msg="This browser cannot record audio. Open the site in Chrome.";
-  else if(n==="NotAllowedError"||n==="SecurityError")msg="Microphone is blocked for this site. Tap the icon left of the address bar, then Permissions, Microphone, Allow. Then reload the page.";
-  else if(n==="NotFoundError")msg="No microphone found on this device.";
-  else if(n==="NotReadableError")msg="The microphone is being used by another app. Close it and try again.";
-  else msg="Mic error: "+(n||"unknown")+(e.message?" - "+e.message:"");
-  notice(msg,8000);
+  if(e.message==="support")msg="Is browser mein mic nahi chalega. Orin ko Chrome mein kholo.";
+  else if(n==="NotAllowedError"||n==="SecurityError")msg="Mic ki permission band hai. Phone Settings > Apps > Chrome (ya Orin) > Permissions > Microphone > Allow karo, phir Orin band karke dobara kholo.";
+  else if(n==="NotFoundError"||n==="OverconstrainedError")msg="Phone mein mic nahi mila.";
+  else if(n==="NotReadableError"||n==="AbortError")msg="Mic doosri app use kar rahi hai. Call ya doosri recording app band karke phir try karo.";
+  else msg="Mic nahi khula ("+(n||e.message||"unknown")+"). Orin band karke dobara kholo aur phir try karo.";
+  notice(msg,12000);
  }
  micOpening=false;
 }
@@ -679,7 +683,7 @@ function endRec(mode){ // "cancel" | "text" | "send"
  if(mode==="cancel"){m.rec.onstop=null;try{if(m.rec.state!=="inactive")m.rec.stop()}catch{}cleanup();recUI("off");return}
  recUI("busy");
  let did=false;
- const go=()=>{if(did)return;did=true;cleanup();Promise.all(m.segs).then(a=>transcribeAll([...a,new Blob(m.chunks,{type:(m.rec.mimeType||"audio/webm")})],mode==="send"))};
+ const go=()=>{if(did)return;did=true;cleanup();Promise.all(m.segs).then(a=>transcribeAll([...a,new Blob(m.chunks,{type:(m.rec.mimeType||"audio/webm")})],mode==="send",liveText))};
  m.rec.onstop=go;setTimeout(go,2500); // onstop न आए तो भी अटकेगा नहीं
  try{if(m.rec.state!=="inactive")m.rec.stop();else go()}catch{go()}
 }
@@ -694,18 +698,21 @@ async function sttDirect(key,mime,data,signal){
  }
  return"";
 }
-async function transcribeAll(parts,thenSend){
+async function transcribeAll(parts,thenSend,fallback=""){
  for(let i=0;i<parts.length;i++){
   if(i)recUI("busy");
-  const r=await transcribe(parts[i],false);
-  if(r==="cancel")return;
-  if(r==="fail"){const b=el("button","act","Voice retry ("+(parts.length-i)+" parts left)");b.onclick=()=>{b.remove();recUI("busy");transcribeAll(parts.slice(i),thenSend)};document.querySelector("footer").prepend(b);return}
+  const r=await transcribe(parts[i],false,parts.length===1?fallback:"");
+  if(r==="cancel"||r==="empty")return;
+  if(r==="fail"){const b=el("button","act","Awaaz phir bhejo ("+(parts.length-i)+" hissa bacha)");b.onclick=()=>{b.remove();recUI("busy");transcribeAll(parts.slice(i),thenSend,fallback)};document.querySelector("footer").prepend(b);return}
  }
  if(thenSend)send();
 }
-async function transcribe(blob,thenSend){
- if(blob.size<1500){recUI("off");return}
+async function transcribe(blob,thenSend,fallback=""){
+ if(blob.size<1500){recUI("off");
+  if(fallback){$("box").value=($("box").value+" "+fallback).trim();grow();if(thenSend)send();else $("box").focus();return}
+  notice("Awaaz sunai nahi di. Mic dabakar thoda zor se aur lamba bolo, phir stop dabao",8000);return"empty"}
  const ctl=sttCtl=new AbortController(),mime=(blob.type||"audio/webm").split(";")[0];
+ const killer=setTimeout(()=>{ctl.timedOut=true;ctl.abort()},90000);
  try{
   const data=await b64(blob);let text="";
   const key=get("key_gemini");
@@ -715,15 +722,18 @@ async function transcribe(blob,thenSend){
    const j=await r.json().catch(()=>({}));text=j.text||"";
    if(!text&&r.status===429)throw Error("limit");
   }
-  if(ctl.signal.aborted)return"cancel";
+  if(ctl.signal.aborted)throw Error(ctl.timedOut?"timeout":"cancel");
   recUI("off");
-  if(!text){notice("Could not understand the audio, please try again");return"fail"}
+  if(!text&&fallback)text=fallback;
+  if(!text){notice("Awaaz samajh nahi aayi. Phir se bolo, ya neeche wala button dabakar wahi awaaz dobara bhejo",8000);return"fail"}
   $("box").value=($("box").value+" "+text).trim();grow();
   if(thenSend)send();else $("box").focus();
  }catch(e){
-  if(ctl.signal.aborted)return"cancel";
-  recUI("off");setTimeout(()=>notice(e.message==="limit"?"Too many requests, wait a minute":"Audio did not go through. Check your internet and try again."));return"fail";
- }finally{if(sttCtl===ctl)sttCtl=null}
+  recUI("off");
+  if(e.message==="cancel")return"cancel";
+  if(fallback){$("box").value=($("box").value+" "+fallback).trim();grow();if(thenSend)send();else $("box").focus();return}
+  setTimeout(()=>notice(e.message==="limit"?"Limit lag gayi, ek minute ruk kar phir bolo":e.message==="timeout"?"Text banne mein bahut der lagi, ruk gaya. Internet dekh kar phir try karo":"Awaaz nahi gayi. Internet dekh kar phir try karo",8000));return"fail";
+ }finally{clearTimeout(killer);if(sttCtl===ctl)sttCtl=null}
 }
 $("mic").onclick=()=>{stopSpeak();startRec()};
 $("recdel").onclick=()=>{if(mic)endRec("cancel");else{sttCtl?.abort();sttCtl=null;recUI("off")}};
