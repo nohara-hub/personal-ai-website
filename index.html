@@ -420,7 +420,7 @@ async function runTool(text,shown){
   if(shown||cur!==chat)return; // jawab pehle hi dikh gaya, dobara AI mat bulao
   return send("Tool result (ye user ko nahi dikha, ab saaf jawab do, raw JSON mat dikhao):\n"+JSON.stringify(out));
  }
- if(depth>=3){depth=0;return}
+ if(depth>=3){depth=0;memBubble("Tool 3 baar chal chuka, jawab nahi bana. Upar ka result/error dekho.");return}
  try{
   const what=name==="linux"?"Linux par ye chalega:\n\n"+String(args.code||args.command||"").slice(0,800):name+" "+JSON.stringify(args).slice(0,800);
   if(!confirm("AI ye kaam karna chahta hai. Ijazat do?\n\n"+what)){depth=0;return notice("Kaam rok diya")}
@@ -437,8 +437,9 @@ async function runTool(text,shown){
   else if(name==="wiki"){const r=await fetch("https://hi.wikipedia.org/api/rest_v1/page/summary/"+encodeURIComponent(args.query));if(!r.ok)throw Error("Not found on Wikipedia");const d=await r.json();out={title:d.title,summary:d.extract}}
   else throw Error("No such tool");
  }catch(e){out="Error: "+e.message}
+ if(name==="mcp"&&cur===chat)memBubble("🔧 "+args.tool+" → "+JSON.stringify(out).slice(0,500));
  if(cur!==chat){depth=0;return}
- depth++;send("Tool result (ye user ko nahi dikha, ab saaf jawab do, raw JSON mat dikhao):\n"+JSON.stringify(out).slice(0,8000));
+ depth++;send("Tumne abhi ye tool chalaya: "+name+" "+JSON.stringify(args).slice(0,600)+". Wahi call dobara mat karo. Tool result (ab user ko saaf shabdon mein jawab do; error ho to error batao):\n"+JSON.stringify(out).slice(0,8000));
 }
 async function send(toolQ){
  if(typeof toolQ!=="string")toolQ=null;
