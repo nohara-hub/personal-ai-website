@@ -36,7 +36,7 @@ a{color:var(--lk)}code{background:var(--s);border-radius:5px;padding:1px 5px;fon
 pre{background:var(--s);border:1px solid var(--l);border-radius:12px;padding:12px;overflow-x:auto}pre code{padding:0}
 .codewrap{border:1px solid var(--l);border-radius:12px;overflow:hidden;margin:0 0 12px}.codehead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 6px 2px 12px;background:var(--s);border-bottom:1px solid var(--l);font-size:13px;color:var(--d)}.codehead .lang{font-weight:600;letter-spacing:.02em}.codewrap pre{border:0;border-radius:0;margin:0}.copy{display:inline-flex;align-items:center;justify-content:center;font-size:14px;color:var(--d);min-height:36px;min-width:40px;padding:0 8px;border-radius:8px}.copy:hover{background:var(--bg);color:var(--t)}
 .acts{display:flex;gap:2px;margin:2px 0 0 -10px}
-.act{min-height:40px;padding:0 10px;color:var(--d);font-size:15px;border-radius:10px}.act:hover{background:var(--s)}.iconbtn{display:inline-flex;align-items:center;justify-content:center;min-width:44px;padding:0 8px}.iconbtn svg{width:20px;height:20px}.iconbtn.on{color:var(--lk)}.iconbtn[aria-pressed=true]{color:var(--lk);background:var(--s)}
+.act{min-height:40px;padding:0 10px;color:var(--d);font-size:15px;border-radius:10px}.act:hover{background:var(--s)}.iconbtn{display:inline-flex;align-items:center;justify-content:center;min-width:44px;padding:0 8px}.iconbtn svg{width:20px;height:20px}.iconbtn.on{color:var(--lk)}.iconbtn[aria-pressed=true]{color:var(--lk);background:var(--s)}.say{position:relative}.say .spin{width:18px;height:18px;border:2.5px solid var(--l);border-top-color:var(--lk);border-radius:50%;animation:spkspin .8s linear infinite}@keyframes spkspin{to{transform:rotate(360deg)}}.say.cached::after{content:"";position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--lk)}
 details{margin-bottom:12px;color:var(--d);font-size:15px}details summary{cursor:pointer;list-style:none;color:var(--d);padding:4px 0}details summary::-webkit-details-marker{display:none}details summary::after{content:" ›"}details[open] summary::after{content:" ⌄"}details div{white-space:pre-wrap;border-left:2px solid var(--l);padding-left:12px;margin-top:6px}
 .steps{list-style:none;margin:8px 0 0;padding:0 0 0 18px;border-left:1px solid var(--l)}
 .steps li{position:relative;padding:0 0 14px 6px;color:var(--t)}
@@ -272,8 +272,24 @@ const player=new Audio(),NAMES={"g:Sulafat":"Sulafat","g:Achird":"Achird","g:Aoe
 const GSTYLE="Say this in a warm, natural, friendly voice like an Indian friend chatting. Clear Hindi, English words pronounced the Indian way, relaxed pace, not like a news reader: ";
 let job=0,spkBtn=null,geminiRest=0,piper=null;
 const gem=e=>e.startsWith("g:");
-const setSpk=(b,t)=>{if(!b)return;if(b.classList.contains("iconbtn")){b.setAttribute("aria-label",t);b.title=t;b.classList.toggle("on",/roko/i.test(t))}else b.textContent=t};
-function stopSpeak(){job++;player.pause();window.speechSynthesis?.cancel();if(spkBtn)setSpk(spkBtn,"Jawab suno");spkBtn=null}
+const SPK_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4z"/><path d="M16.5 9a4 4 0 010 6"/></svg>',STOP_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+function spkState(b,state,label){if(!b)return;b.setAttribute("aria-label",label);b.title=label;b.classList.toggle("on",state==="playing"||state==="loading");
+ b.innerHTML=state==="loading"?'<span class="spin" aria-hidden="true"></span>':state==="playing"?STOP_ICON:SPK_ICON}
+const setSpk=(b,t)=>{if(!b)return;if(b.classList.contains("iconbtn"))spkState(b,/roko/i.test(t)?"playing":/taiyaar|Download/i.test(t)?"loading":"idle",t);else b.textContent=t};
+// ===== Bani hui awaaz save (IndexedDB) — dobara sunne par phir se nahi banti =====
+const memAudio=new Map();
+const audioKey=async(text,voice)=>{const raw=voice+"\n"+text;try{const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(raw));return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,"0")).join("")}catch{let h=5381;for(let i=0;i<raw.length;i++)h=((h<<5)+h+raw.charCodeAt(i))>>>0;return "h"+h+"_"+raw.length}};
+const idbAudio=()=>new Promise((ok,no)=>{const r=indexedDB.open("orin-audio",1);r.onupgradeneeded=()=>r.result.createObjectStore("audio");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+async function audioGet(key){if(memAudio.has(key))return memAudio.get(key);
+ try{const db=await idbAudio(),v=await new Promise((ok,no)=>{const q=db.transaction("audio").objectStore("audio").get(key);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});db.close();
+  if(v?.parts?.length){const blobs=v.parts.map(x=>new Blob([x.buf],{type:x.type}));memAudio.set(key,blobs);return blobs}}catch{}
+ return null}
+async function audioPut(key,blobs){memAudio.set(key,blobs);
+ try{const parts=[];for(const b of blobs)parts.push({type:b.type||"audio/mpeg",buf:await b.arrayBuffer()});
+  const db=await idbAudio();await new Promise((ok,no)=>{const tx=db.transaction("audio","readwrite"),st=tx.objectStore("audio");st.put({at:Date.now(),parts},key);
+   const all=st.getAll(),keys=st.getAllKeys();let done=0;const prune=()=>{if(++done<2)return;const rows=keys.result.map((k,i)=>[k,all.result[i]?.at||0]).sort((a,b)=>b[1]-a[1]);rows.slice(30).forEach(([k])=>st.delete(k))};
+   all.onsuccess=prune;keys.onsuccess=prune;tx.oncomplete=ok;tx.onerror=()=>no(tx.error)});db.close()}catch{}}
+function stopSpeak(){job++;player.pause();window.speechSynthesis?.cancel();if(spkBtn)spkState(spkBtn,"idle",spkBtn.classList.contains("cached")?"Save hai, phir suno":"Jawab suno");spkBtn=null}
 const plain=s=>s.replace(/```[\s\S]*?```/g," The code is shown on screen. ").replace(/\[([^\]]+)\]\([^)]+\)/g,"$1").replace(/https?:\/\/\S+/g,"").replace(/\p{Extended_Pictographic}/gu,"").replace(/[*#`>_|]/g,"").trim().slice(0,5000);
 function pieces(s,n){
  const out=[];let c="";
@@ -341,6 +357,13 @@ async function speak(text,btn){
  if(btn&&btn===spkBtn)return stopSpeak();
  stopSpeak();const my=job;spkBtn=btn;
  const clean=plain(text),pick=voicePick();
+ if(!clean){spkBtn=null;notice("Sunane ke liye kuch nahi hai");return}
+ const key=await audioKey(clean,pick);if(my!==job)return;
+ spkState(btn,"loading","Save ki hui awaaz dhoondh raha hai…");
+ const saved=await audioGet(key);if(my!==job)return;
+ if(saved){btn?.classList.add("cached");
+  for(const blob of saved){if(my!==job)return;spkState(btn,"playing","Awaaz roko (save ki hui)");try{await playBlob(blob)}catch{break}}
+  if(my===job){stopSpeak();spkState(btn,"idle","Save hai, phir suno")}return}
  let chain=gem(pick)?[pick,"edge-swara","mobile"]:[pick,"mobile"];
  chain=[...new Set(chain)].filter(e=>!gem(e)||Date.now()>geminiRest);
  if(!chain.length)chain=["edge-swara","mobile"];
@@ -348,14 +371,14 @@ async function speak(text,btn){
  const first=pieces(clean,gem(chain[0])?350:500)[0]||clean;
  const list=[first,...pieces(clean.slice(first.length),gem(chain[0])?1200:500)];
  setSpk(btn,"Awaaz taiyaar ho rahi hai…");
- let e=0,pre=null;
+ let e=0,pre=null;const made=[];
  for(let i=0;i<list.length&&my===job;){
   const engine=chain[e],label="Awaaz roko ("+(NAMES[engine]||engine)+")";
   try{
    if(engine==="mobile"){setSpk(btn,label);await mobileSay(list[i],my)}
    else{
     const p=pre&&pre.i===i&&pre.e===e?pre.p:synth(engine,list[i].slice(0,1200),btn);pre=null;
-    const blob=await p;if(my!==job)return;
+    const blob=await p;if(my!==job)return;made[i]=blob;
     setSpk(btn,label);
     if(i+1<list.length){const q=synth(engine,list[i+1].slice(0,1200),btn);q.catch(()=>{});pre={i:i+1,e,p:q}} // अगला टुकड़ा पहले से तैयार
     await playBlob(blob);
@@ -363,10 +386,12 @@ async function speak(text,btn){
    i++;
   }catch(err){
    if(my!==job)return;pre=null;
-   if(++e>=chain.length){stopSpeak();setSpk(btn,"Awaaz nahi chali, phir dabao");return}
+   if(++e>=chain.length){stopSpeak();spkState(btn,"idle","Awaaz nahi chali, phir dabao");notice("Awaaz nahi ban payi, phir dabao");return}
   }
  }
- if(my===job)stopSpeak();
+ if(my===job){const full=made.length===list.length&&made.every(Boolean);
+  if(full){await audioPut(key,made);btn?.classList.add("cached")}
+  stopSpeak();if(full)spkState(btn,"idle","Save hai, phir suno")}
 }
 const ICON={speak:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4z"/><path d="M16.5 9a4 4 0 010 6"/></svg>',
 copy:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/></svg>',
@@ -376,7 +401,8 @@ up:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11v9H4v-9h3zm0 0l4-7
 down:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 13V4H4v9h3zm0 0l4 7c1.5 0 2.5-1 2.5-2.5L13 14h6l-1.2-8H7"/></svg>',
 scan:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'};
 const iconBtn=(icon,label,cls="act iconbtn")=>{const b=el("button",cls);b.type="button";b.innerHTML=ICON[icon];b.setAttribute("aria-label",label);b.title=label;return b};
-function speakBtn(text){const b=iconBtn("speak","Jawab suno","act say iconbtn");b.onclick=()=>speak(text,b);return b}
+function speakBtn(text){const b=iconBtn("speak","Jawab suno","act say iconbtn");b.onclick=()=>speak(text,b);
+ audioKey(plain(text),voicePick()).then(k=>audioGet(k)).then(v=>{if(v){b.classList.add("cached");if(b!==spkBtn)spkState(b,"idle","Save hai, phir suno")}}).catch(()=>{});return b}
 function copyBtn(text,cls="act iconbtn"){const b=iconBtn("copy","Copy karo",cls.includes("iconbtn")?cls:cls+" iconbtn");
  b.onclick=()=>navigator.clipboard.writeText(text).then(()=>{b.innerHTML=ICON.check;b.setAttribute("aria-label","Copy ho gaya");b.title="Copy ho gaya";notice("Copy ho gaya");
   setTimeout(()=>{b.innerHTML=ICON.copy;b.setAttribute("aria-label","Copy karo");b.title="Copy karo"},1600)}).catch(()=>notice("Copy nahi hua"));return b}
