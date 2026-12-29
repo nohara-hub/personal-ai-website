@@ -563,7 +563,7 @@ document.querySelectorAll("[data-close]").forEach(b=>b.onclick=closePages);
 $("newside").onclick=()=>openChat();
 $("kb").value=get("kb");$("kb").oninput=()=>put("kb",$("kb").value);
 $("kbfile").onchange=async e=>{const f=e.target.files[0];if(!f)return;$("kb").value=($("kb").value+"\n"+await f.text()).trim().slice(0,12000);put("kb",$("kb").value);e.target.value=""};
-function view(keys){closePages();$("set").hidden=!keys;$("chat").hidden=keys}
+function view(keys){closePages();$("set").hidden=!keys;$("chat").hidden=keys;if(keys)(window.__keyShow||[]).forEach(f=>f())}
 
 $("pick").add(new Option("Auto (recommended)","auto"));$("pick").add(new Option("Free (no key)","free"));
 const back=el("button","","← Back to chat");back.onclick=()=>view(false);$("set").append(back);
@@ -573,7 +573,7 @@ for(const[id,p]of Object.entries(P)){
  const s=el("section","");s.innerHTML=`<b>${p.n}</b> <small></small><a href="${p.k}" target="_blank" rel="noopener">Get key here</a><input type="password" placeholder="Paste key, it saves automatically" autocomplete="off"><button>Remove key</button>`;
  const i=s.querySelector("input"),st=s.querySelector("small"),show=()=>st.textContent=id==="cloudflare"?"Free, key nahi chahiye":get("key_"+id)?"Key added":"No key";if(id==="cloudflare"){i.hidden=true;s.querySelector("a").hidden=true;s.querySelector("button").hidden=true}
  i.oninput=()=>{if(i.value.trim()){put("key_"+id,i.value.trim());$("pick").value=id;put("pick",id);put("pickModel","");if(window.modelUI)modelUI();show()}};
- s.querySelector("button").onclick=()=>{i.value="";put("key_"+id,"");show()};show();$("set").append(s);
+ s.querySelector("button").onclick=()=>{i.value="";put("key_"+id,"");i.hidden=false;i.disabled=false;show();i.focus()};if(id!=="cloudflare")(window.__keyShow??=[]).push(()=>{i.hidden=false;i.disabled=false;show()});show();$("set").append(s);
 }
 {const s=el("section","");s.innerHTML=`<b>Apna AI jodo (custom)</b> <small></small><input placeholder="AI ka naam, jaise My AI"><input placeholder="API URL, jaise https://.../v1/chat/completions"><input placeholder="Model ka naam, exact likho"><input type="password" placeholder="Paste key, it saves automatically" autocomplete="off"><button>Remove custom AI</button><p class="note">Sirf key se nahi chalta: sahi API URL aur exact model naam bhi chahiye. Upar wale box mein ye AI chunoge to sahi mein yehi AI baat karega, koi fake nahi.</p>`;
  const ins=s.querySelectorAll("input"),st=s.querySelector("small"),cu=JSON.parse(get("customAI","{}"));
@@ -582,13 +582,13 @@ for(const[id,p]of Object.entries(P)){
  const show=()=>{const c=JSON.parse(get("customAI","{}"));opt.text=c.n||"Custom AI";opt.value="custom";st.textContent=get("key_custom")&&c.u&&c.m?"Ready":"Naam, URL, model aur key, chaaron chahiye";if(window.modelUI)modelUI()};
  const save=()=>{put("customAI",JSON.stringify({n:ins[0].value.trim(),u:ins[1].value.trim(),m:ins[2].value.trim()}));if(ins[3].value.trim())put("key_custom",ins[3].value.trim());show();const c=JSON.parse(get("customAI","{}"));if(get("key_custom")&&c.u&&c.m){$("pick").value="custom";put("pick","custom");put("pickModel","");if(window.modelUI)modelUI()}};
  ins.forEach(i=>i.oninput=save);
- s.querySelector("button").onclick=()=>{ins.forEach(i=>i.value="");put("customAI","");put("key_custom","");show()};
+ s.querySelector("button").onclick=()=>{ins.forEach(i=>{i.value="";i.hidden=false;i.disabled=false});put("customAI","");put("key_custom","");show();ins[0].focus()};
  show();$("set").append(s)}
 {const s=el("section","");s.innerHTML=`<b>E2B Linux (apna Linux)</b> <small></small><p class="note">Code chala kar error dekhne ke liye apna Linux lagao. Neeche wale button se E2B site khulegi, wahan free credit milega, API key banao, copy karke yahan paste karo. Linux tumhare apne credit se chalega.</p><a href="https://e2b.dev" target="_blank" rel="noopener"><button type="button">E2B site kholo, free key lao</button></a><input type="password" placeholder="E2B key paste karo (e2b_ se shuru)" autocomplete="off"><button type="button" data-save>Save key</button><button type="button" data-test>Linux test karo</button><button type="button" data-kill>Linux band karo (kill, files mit jayengi)</button><button type="button" data-remove>Remove key</button><p class="note">Privacy: key sirf is phone/browser mein rehti hai, chhupi hui (masked) dikhti hai. Chat mein nahi jaati, server par save nahi hoti, koi doosra copy nahi kar sakta. Sirf Linux chalane wali request mein jaati hai.</p>`;
  const i=s.querySelector("input"),st=s.querySelector("small");
  const show=()=>st.textContent=get("key_e2b")?("Linux hai: key lagi hai ✓"+(get("e2b_sandbox")?" · tumhara Linux save hai, wahi resume hoga":"")):"Linux nahi hai: key nahi lagi";
  s.querySelector("[data-save]").onclick=()=>{const v=i.value.trim();if(!/^e2b_/.test(v))return notice("Ye E2B key nahi lagti, e2b_ se shuru honi chahiye");put("key_e2b",v);i.value="";show();notice("E2B key save ho gayi, Linux hai")};
- s.querySelector("[data-remove]").onclick=()=>{i.value="";put("key_e2b","");show();notice("E2B key hata di, Linux nahi hai")};
+ s.querySelector("[data-remove]").onclick=()=>{i.value="";put("key_e2b","");i.hidden=false;i.disabled=false;s.querySelector("[data-save]").disabled=false;show();notice("E2B key hata di, nayi key yahin paste karo");i.focus()};(window.__keyShow??=[]).push(()=>{i.hidden=false;i.disabled=false;show()});
  s.querySelector("[data-kill]").onclick=async e=>{const k=get("key_e2b"),id=get("e2b_sandbox");if(!k||!id)return notice("Band karne ke liye koi Linux save nahi hai");if(!confirm("Linux band (kill) kar dein? Uske andar ki files mit jayengi."))return;e.target.disabled=true;try{const r=await fetch(API.replace("/api/chat","/api/linux"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:k,sandboxId:id,action:"kill"})}),d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Band nahi hua");put("e2b_sandbox","");show();notice("Linux band ho gaya")}catch(err){notice("Linux band nahi hua: "+err.message)}finally{e.target.disabled=false}};
  s.querySelector("[data-test]").onclick=async e=>{const k=get("key_e2b");if(!k)return notice("Pehle E2B key lagao");e.target.disabled=true;st.textContent="Linux test ho raha hai…";try{const r=await fetch(API.replace("/api/chat","/api/linux"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:k,sandboxId:get("e2b_sandbox"),command:"echo Orin-Linux-OK && uname -s"})}),d=await r.json().catch(()=>({}));if(d.sandboxId)put("e2b_sandbox",d.sandboxId);if(!r.ok)throw Error(d.error||"Linux nahi chala");st.textContent="Linux chal raha hai ✓ "+String(d.stdout||"").trim().replace(/\n/g," ")+" · pause ho gaya, files bachi hain"}catch(err){st.textContent="Linux nahi chal raha: "+err.message}finally{e.target.disabled=false}};
  show();$("set").append(s)}
@@ -596,7 +596,7 @@ for(const[id,p]of Object.entries(P)){
  const i=s.querySelector("input"),st=s.querySelector("small");
  const show=()=>{const k=json("conns").find(c=>String(c[1]).includes("kaggle.com"));st.textContent=!k?"Kaggle nahi juda, token nahi laga":k[4]?(k[4].ok===true?"🟢 ":k[4].ok===false?"🔴 ":"🟡 ")+k[4].msg:"Token save hai, abhi test nahi hua (Save dobara dabao)"}
  s.querySelector("[data-save]").onclick=async e=>{const v=i.value.trim();if(!v)return notice("Pehle Kaggle token paste karo");if(!window.addMcp)return notice("Connectors page se Kaggle GPU jodo");e.target.disabled=true;const err=await window.addMcp("Kaggle GPU","https://www.kaggle.com/mcp",v);i.value="";show();if(err)st.textContent="🔴 "+err;e.target.disabled=false};
- s.querySelector("[data-remove]").onclick=()=>{i.value="";put("conns",JSON.stringify(json("conns").filter(c=>!String(c[1]).includes("kaggle.com"))));show();notice("Kaggle token hata diya")};
+ s.querySelector("[data-remove]").onclick=()=>{i.value="";put("conns",JSON.stringify(json("conns").filter(c=>!String(c[1]).includes("kaggle.com"))));put("allow","");i.hidden=false;i.disabled=false;s.querySelector("[data-save]").disabled=false;show();notice("Kaggle token hata diya, naya token yahin paste karo");i.focus()};(window.__keyShow??=[]).push(()=>{i.hidden=false;i.disabled=false;show()});
  show();$("set").append(s)}
 $("pick").value=get("pick","auto");if(!$("pick").value){const old=get("pick")||"";if(old.includes("|")){put("pickModel",old);$("pick").value=old.split("|")[0]}else $("pick").value="auto"}
 function modelUI(){const pk=$("pick"),manual=get("pickModel");
@@ -901,7 +901,7 @@ async function addMcp(n,u,tk){
  catch(e){const c=json("conns"),o=c.find(x=>x[1]===u);if(o){o[4]={ok:false,msg:e.message};put("conns",JSON.stringify(c));draw()}notice("🔴 Could not connect: "+e.message,8000);return e.message}}
 function mcpDetail(i){const c=json("conns"),x=c[i];if(!x)return mode(false);openDetailFor=()=>mcpDetail(i);
  show({name:x[0],dom:(()=>{try{return new URL(x[1]).hostname}catch{return""}})(),desc:x[4]?dot(x)+x[4].msg+" · "+x[1]:x[1],on:true,list:(x[2]||[]).slice(0,12),
-  main:{t:"Check again",f:()=>addMcp(x[0],x[1],x[3])},more:[{t:"Remove",f:()=>{c.splice(i,1);put("conns",JSON.stringify(c));put("allow","");openDetailFor=null;notice("Hata diya");mode(false)}}],
+  main:{t:"Check again",f:()=>addMcp(x[0],x[1],x[3])},more:[{t:"Remove",f:()=>{c.splice(i,1);put("conns",JSON.stringify(c));put("allow","");openDetailFor=null;notice("Hata diya, dobara jodna ho to neeche se chuno");tab="avail";search.value="";mode(false)}}],
   note:"The AI asks your permission before running any tool."})}
 function dirDetail(e){const[n,d,u,dom,tk]=e;if(tk)return openForm(n,u);openDetailFor=null;show({name:n,dom,desc:d+". No login needed.",on:false,main:{t:"Add",f:()=>addMcp(n,u,"")},note:"The server is asked for its tool list when you add it; if that fails, nothing is added."})}
 function openForm(pn,pu){openDetailFor=null;show({name:pn||"Custom connector",desc:"Any remote MCP server. Enter a name, then the URL. Token sirf tab jab server maange (Kaggle: Settings > API se token). Token isi phone mein rehta hai, chat mein kabhi mat bhejo.",on:false,field:{ph:"MCP URL (https://...)"},main:{t:"Check karke jodo",f:async u=>{await addMcp(nm.value.trim()||pn||"Custom",u,tok.value.trim())}},note:"Token optional hai. The server is checked before adding."});
