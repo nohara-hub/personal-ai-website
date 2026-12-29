@@ -1,13 +1,13 @@
 // Orin backend. API keys live only in Cloudflare Worker secrets, never in code.
 const ALLOWED = ["https://nohara-hub.github.io", "https://personal-ai-website.godanimeindian.workers.dev"];
-const hits = new Map(), cool = new Map(); // provider limit par kuch der skip (auto)
+const hits = new Map(), cool = new Map(), coolM = new Map(); // provider/model limit ya timeout par kuch der skip (sirf auto)
 const PROVIDERS = [
-  ["gemini", "GEMINI_API_KEY", "", ["gemini-2.5-flash", "gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"]],
-  ["groq", "GROQ_API_KEY", "https://api.groq.com/openai/v1", ["qwen/qwen3.8-27b", "openai/gpt-oss-120b"]],
+  ["gemini", "GEMINI_API_KEY", "", ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite", "gemini-3.8-flash", "gemini-flash-latest", "gemini-2.5-flash"]],
+  ["groq", "GROQ_API_KEY", "https://api.groq.com/openai/v1", ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"]],
   ["zai", "ZAI_API_KEY", "https://api.z.ai/api/paas/v4", ["glm-4.7-flash", "glm-4.5-flash"]],
   ["mistral", "MISTRAL_API_KEY", "https://api.mistral.ai/v1", ["mistral-small-latest"]],
   ["openrouter", "OPENROUTER_API_KEY", "https://openrouter.ai/api/v1", ["openrouter/free"]],
-  ["cerebras", "CEREBRAS_API_KEY", "https://api.cerebras.ai/v1", ["gpt-oss-120b"]],
+  ["cerebras", "CEREBRAS_API_KEY", "https://api.cerebras.ai/v1", ["qwen-3.8-27b", "gpt-oss-120b"]],
   ["cloudflare", "AI", "", ["@cf/meta/llama-3.1-8b-instruct-fast"]],
 ];
 
@@ -21,8 +21,9 @@ function thinkCfg(model, messages) {
   return { includeThoughts: true, thinkingLevel: quick ? "low" : "medium" };
 }
 
+const isQuick = messages => { const last = [...messages].reverse().find(m => m.role === "user"); return !!last && !last.file && last.content.length <= 300; };
 async function request(id, base, key, model, messages, think, web) {
-  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 10000);
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), isQuick(messages) ? 6000 : 12000);
   try { return await requestRaw(id, base, key, model, messages, think, ctl.signal, web); }
   finally { clearTimeout(timer); }
 }
@@ -197,7 +198,7 @@ export default {
       if (!env.GEMINI_API_KEY) return Response.json({ error: "no key" }, { status: 502, headers: h });
       const { mime, data } = await req.json().catch(() => ({}));
       if (!data) return Response.json({ error: "khali" }, { status: 400, headers: h });
-      for (const model of ["gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-2.5-flash"]) {
+      for (const model of ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-latest", "gemini-2.5-flash"]) {
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
           method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
           body: JSON.stringify({ contents: [{ parts: [{ text: "Transcribe this audio exactly as spoken. Write only the transcript, no reply and no explanation. If it is Hindi, write it in Devanagari script; keep English words in Roman letters. If the audio is empty or silent, write nothing." }, { inlineData: { mimeType: (mime || "audio/webm").split(";")[0], data } }] }] }),
@@ -219,32 +220,41 @@ export default {
     } catch { return fail("Invalid data", 400); }
     if (!messages.length) return fail("Message is empty", 400);
 
-    let last = "no key set";
-    for (const [id, keyName, base, models] of (only ? PROVIDERS.filter(x => x[0] === only) : PROVIDERS)) {
-      if (!env[keyName]) continue;
-      if (!only && cool.get(id) > Date.now()) { last = id + " limit (skip)"; continue; }
-      for (const model of (onlyModel&&models.includes(onlyModel)?[onlyModel]:models)) {
+    let last = "server par koi key nahi lagi";
+    const quick = isQuick(messages);
+    for (let pass = 0; pass < 2; pass++) {
+     let skippedCool = false;
+     for (const [id, keyName, base, models] of (only ? PROVIDERS.filter(x => x[0] === only) : PROVIDERS)) {
+      if (!env[keyName]) { if (only) last = id + " server par key nahi lagi"; continue; }
+      if (!only && pass === 0 && cool.get(id) > Date.now()) { last = id + " limit (skip)"; skippedCool = true; continue; }
+      // Manual chuna model wahi chalega; list mein na ho tab bhi wahi, chup-chaap doosra nahi
+      for (const model of (onlyModel ? [onlyModel] : models)) {
+        const mk = id + "|" + model;
+        if (!only && pass === 0 && coolM.get(mk) > Date.now()) { last = mk + " band (skip)"; skippedCool = true; continue; }
         let r;
         try {
           if (id === "cloudflare") r = { ok: true, body: await env.AI.run(model, { messages: messages.map(m => ({ role: m.role, content: m.content })), stream: true }) };
           else { r = await request(id, base, env[keyName], model, messages, true, web);
           if (r.status === 400) r = await request(id, base, env[keyName], model, messages, false, web); }
-        } catch { last = id + " network"; continue; }
-        if (!r.ok) { last = id + " " + r.status; if ([401,402,403,429].includes(r.status)) { if (!only) cool.set(id, Date.now() + (r.status === 429 ? 600000 : 1800000)); break; } continue; }
+        } catch { last = id + " network/timeout"; if (!only) coolM.set(mk, Date.now() + 300000); continue; }
+        if (!r.ok) { last = id + " " + r.status;
+          if ([401, 402, 403, 429].includes(r.status)) { if (!only) cool.set(id, Date.now() + (r.status === 429 ? 600000 : 1800000)); break; }
+          if (!only) coolM.set(mk, Date.now() + (r.status === 404 ? 1800000 : 300000));
+          continue; }
 
-        // headers ke baad bhi 10s tak kuch na aaye to agla model
+        // headers ke baad bhi kuch na aaye to agla model (chhota sawal: jaldi, bada: sochne ka time)
         const rd = r.body.getReader(), dec = new TextDecoder();
         let wait;
-        const first = await Promise.race([rd.read().catch(() => null), new Promise(ok => { wait = setTimeout(ok, 10000, null); })]);
+        const first = await Promise.race([rd.read().catch(() => null), new Promise(ok => { wait = setTimeout(ok, quick ? 6000 : 25000, null); })]);
         clearTimeout(wait);
-        if (!first || first.done) { rd.cancel().catch(() => {}); last = id + " timeout"; continue; }
+        if (!first || first.done) { rd.cancel().catch(() => {}); last = id + " timeout"; if (!only) coolM.set(mk, Date.now() + 300000); continue; }
 
         const { readable, writable } = new TransformStream();
         const w = writable.getWriter(), enc = new TextEncoder();
         const out = o => w.write(enc.encode("data: " + JSON.stringify(o) + "\n\n"));
         ctx.waitUntil((async () => {
           try {
-            await out({ m: id + " · " + model });
+            await out({ m: id + " \u00b7 " + model });
             let buf = "", next = first;
             for (;;) {
               const { value, done } = next || await rd.read();
@@ -259,13 +269,15 @@ export default {
                 if (t || a) await out({ t, a });
               }
             }
-          } catch { await out({ e: "The reply stopped midway" }).catch(() => {}); }
+          } catch { await out({ e: "Jawab beech mein ruk gaya" }).catch(() => {}); }
           await w.close().catch(() => {});
         })());
         return new Response(readable, { headers: { ...h, "Content-Type": "text/event-stream", "Cache-Control": "no-store" } });
       }
+     }
+     if (!skippedCool || only) break; // sab cooldown par the to ek baar bina cooldown try karo
     }
-    return fail("No reply received (" + last + ")", 502);
+    return fail("Jawab nahi aaya (" + last + "). Doosra model chuno ya kuch der baad try karo.", 502);
   },
 };
 
