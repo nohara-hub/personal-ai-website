@@ -929,7 +929,7 @@ async function unzipText(f,onProg){
  if(eocd<0)throw Error("ZIP khul nahi payi, file kharab ho sakti hai");
  const total=tdv.getUint16(eocd+10,true),cdSize=tdv.getUint32(eocd+12,true),cdOff=tdv.getUint32(eocd+16,true);
  if(total===0xFFFF||cdSize===0xFFFFFFFF||cdOff===0xFFFFFFFF)throw Error("Ye ZIP bahut bade wale tareeke (ZIP64) se bani hai, phone nahi khol payega. Chhoti ZIP banao");
- if(total>300)throw Error("ZIP mein 300 se zyada files hain, chhoti ZIP do");
+ if(total>5000)throw Error("ZIP mein 5000 se zyada files hain, chhoti ZIP do");
  if(cdOff+cdSize>f.size)throw Error("ZIP khul nahi payi, file kharab ho sakti hai");
  // 2) Sirf file-list (central directory) padho
  const cd=await f.slice(cdOff,cdOff+cdSize).arrayBuffer(),dv=new DataView(cd),u8=new Uint8Array(cd);
@@ -944,14 +944,17 @@ async function unzipText(f,onProg){
   entries.push({name,flags,method,csize,usize,lho});off+=46+nlen+elen+clen;
  }
  if(!entries.length)throw Error("ZIP khul nahi payi, file kharab ho sakti hai");
- // 3) Text files ek ek karke slice se nikalo, baaki sirf list
- const list=[],parts=[];let budget=30000,done=0;
+ // 3) Text files ek ek karke slice se nikalo, baaki sirf list.
+ // 5000 files me nirdesh wali file peeche na reh jaye: readme/nirdesh/.md pehle padho.
+ const prio=e=>/readme|nirdesh|instruction|prompt|guide/i.test(e.name)?0:ZIP_TEXT.test(e.name)?1:2;
+ entries.sort((a,b)=>prio(a)-prio(b));
+ const list=[],parts=[];let budget=30000,done=0,listCut=0;
  for(const e of entries){
   done++;
   if(onProg&&(done%10===0||done===entries.length))onProg(Math.round(done*100/entries.length));
   if(done%10===0)await zipTick();
   if(e.name.endsWith("/"))continue;
-  list.push(e.name+" ("+Math.max(1,Math.round(e.usize/1024))+" KB)");
+  if(list.length<200)list.push(e.name+" ("+Math.max(1,Math.round(e.usize/1024))+" KB)");else listCut++;
   if(!ZIP_TEXT.test(e.name)||budget<=0)continue;
   if(e.flags&1){parts.push("\n--- "+e.name+" ---\n[password wali file, khul nahi payi]");continue}
   if(e.csize===0xFFFFFFFF||e.usize===0xFFFFFFFF||e.lho===0xFFFFFFFF){parts.push("\n--- "+e.name+" ---\n[bahut bade wale tareeke (ZIP64) se bani file, khul nahi payi]");continue}
@@ -969,7 +972,8 @@ async function unzipText(f,onProg){
    budget-=Math.min(text.length,capChars);parts.push("\n--- "+e.name+" ---\n"+text);
   }catch{parts.push("\n--- "+e.name+" ---\n[file khul nahi payi]")}
  }
- return{count:list.length,text:"[ZIP file ke andar ye hai]\nFiles: "+list.join(", ")+(parts.length?"\n"+parts.join("\n"):"\n(Koi padhne wali text file nahi mili, sirf upar wali list hai)")+"\n[ZIP khatm]"};
+ const totalFiles=list.length+listCut;
+ return{count:totalFiles,text:"[ZIP file ke andar ye hai, kul "+totalFiles+" files]\nFiles: "+list.join(", ")+(listCut?"\n[... list lambi thi, bachi "+listCut+" files ke naam kaate gaye]":"")+(parts.length?"\n"+parts.join("\n"):"\n(Koi padhne wali text file nahi mili, sirf upar wali list hai)")+"\n[ZIP khatm]"};
 }
 $("file").onchange=async()=>{const f=$("file").files[0];if(!f)return;
  const seq=++attachSeq;
