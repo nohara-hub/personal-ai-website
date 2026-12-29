@@ -662,6 +662,21 @@ async function kgCheck(j){
   else j.statusText=txt.slice(0,200);
  }catch(e){j.statusText="Haal nahi mila: "+e.message}
  kgSave(j)}
+const kgStatusQ=q=>String(q||"").length<140&&/(chalu|shuru|chal raha|haal|status|ho gaya|ban gaya|bana kya|poora hua|complete|चालू|शुरू|हाल|हो गया|बन गया|चल रहा)/i.test(q)&&/(video|kaggle|kaam|notebook|frame|render|वीडियो|काम)/i.test(q);
+async function kgAnswer(q){
+ const j=[...hist].reverse().find(x=>x.kaggle)?.kaggle;if(!j)return false;
+ view(false);if(!hist.length)$("chat").textContent="";
+ $("box").value="";grow();
+ $("chat").append(el("div","user",q));
+ const box=el("div","ai","Haal dekh raha hoon…");$("chat").append(box);bottom();
+ await kgCheck(j);
+ const a=j.status==="ho"?"Ho gaya bhai. Kaggle kaam poora ho gaya, kul "+kgElapsed(j)+" laga."+(j.url?" Notebook card par link hai, wahan se output milega.":"")
+  :j.status==="galti"?"Nahi bana bhai, Kaggle par galti ho gayi"+(j.statusText?": "+j.statusText:"")+". Card par haal dikh raha hai."
+  :j.status==="band"?"Kaam band ho gaya hai bhai, poora nahi hua."
+  :"Haan bhai, chalu ho gaya hai, abhi chal raha hai. Shuru hue "+kgElapsed(j)+" ho gaya. Kaggle percentage nahi deta, isliye kitna percent hua ye sach mein pata nahi chalta. Thodi der baad phir poochh lena ya card par Haal dekho dabana.";
+ box.textContent=a;
+ hist.push({role:"user",content:q},{role:"assistant",content:a});hist=hist.slice(-40);save();bottom();
+ return true}
 function kgStart(args){
  const rq=args?.args?.request||args?.request||args?.args||args||{};
  const name=String(rq.newTitleNullable||rq.newTitle||rq.titleNullable||rq.title||rq.slug||rq.kernelSlug||"Kaggle kaam").slice(0,80);
@@ -746,7 +761,9 @@ async function send(toolQ,note){
  if(stop&&!toolQ)return stop.abort();
  if(!toolQ)askNo?.();
  stopSpeak();
- const hidden=!!toolQ,q=toolQ||$("box").value.trim();if(!hidden&&attachLoading)return notice("File taiyaar ho rahi hai, percent poora hone do phir bhejo");if(!q&&!pendingFile)return;if(!hidden){memN=0;memSent=false;noTool=!pendingFile&&isSmall(q);linuxOK=wantsStart(q)||!!pendingFile?.zipText}
+ const hidden=!!toolQ,q=toolQ||$("box").value.trim();
+ if(!hidden&&!pendingFile&&kgStatusQ(q)&&await kgAnswer(q))return;
+ if(!hidden&&attachLoading)return notice("File taiyaar ho rahi hai, percent poora hone do phir bhejo");if(!q&&!pendingFile)return;if(!hidden){memN=0;memSent=false;noTool=!pendingFile&&isSmall(q);linuxOK=wantsStart(q)||!!pendingFile?.zipText}
  view(false);if(!hist.length)$("chat").textContent="";
  if(!hidden){$("box").value="";grow()}
  const box=el("div","ai");if(!hidden)$("chat").append(el("div","user",q+(pendingFile?(q?"\n":"")+"📎 "+pendingFile.name+" ("+fmtSize(pendingFile.size||0)+")":"")));$("chat").append(box);paint(box,"","");bottom();
