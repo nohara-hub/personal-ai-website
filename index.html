@@ -404,7 +404,16 @@ const wantsStart=q=>{const t=String(q||"").toLowerCase();
  if(/(mat chalao|nahi chalana|nahin chalana|start mat|shuru mat|ruk jao|rok do|मत चलाओ|शुरू मत|रुक जाओ|रोक दो)/.test(t))return false;
  return /((start|shuru|शुरू|स्टार्ट)\s*(karo|kar do|karna|करो|कर दो))|(kaam|काम)\s*(start|shuru|शुरू)|(ab|अब)\s*(start|shuru|शुरू|bana|बना)|(bana do|bana lo|banakar do|बना दो|बना लो)|(code|linux|कोड)\s*(chalao|chala do|run karo|चलाओ|चला दो)|(run|execute)\s*(karo|kar do|करो)|(aage badho|continue karo|आगे बढ़ो)|(haan|ha|ok|okay|theek hai|thik hai|हाँ|ठीक है)[, ]+(karo|kar do|start|shuru|करो|कर दो)|(fix|theek|ठीक)\s*(kar do|karo|कर दो|करो)/.test(t)};
 function memBubble(txt){const d=el("div","ai",txt);$("chat").append(d);hist.push({role:"assistant",content:txt});hist=hist.slice(-40);save();bottom()}
-async function runTool(text,shown){
+let askNo=null;
+function askPerm(what,key){const ok=json("allow");if(key&&ok.includes(key))return Promise.resolve(true);
+ return new Promise(done=>{const c=el("div","ai"),d=el("div","",what),fin=v=>{askNo=null;c.remove();done(v)};askNo=()=>fin(false);
+  d.style.cssText="white-space:pre-wrap;word-break:break-word;max-height:8em;overflow:auto;opacity:.7;margin:6px 0";
+  c.append(el("b","","AI ye tool chalana chahta hai. Ijazat do?"),d);
+  const b=(t,f)=>{const x=el("button","act",t);x.type="button";x.onclick=f;c.append(x)};
+  b("Ek baar",()=>fin(true));if(key)b("Is tool ko hamesha",()=>{put("allow",JSON.stringify([...ok,key]));fin(true)});b("Nahi",()=>fin(false));
+  $("chat").append(c);bottom()})}
+let lastOut="";
+async function runTool(text,shown,box){
  if(noTool){depth=0;return} // chhota salaam/sawal: tool bilkul band
  const tool=parseTool(text);if(!tool){depth=0;return}
  if(tool.name==="linux"&&!linuxOK){depth=0;memBubble("Linux nahi chalaya. Pehle baat pakki karte hain — kya banana hai, tumhara idea kya hai, mera sujhaav sun lo. Jab tum bolo \"start karo\", tabhi kaam shuru karunga.");return}
@@ -420,10 +429,16 @@ async function runTool(text,shown){
   if(shown||cur!==chat)return; // jawab pehle hi dikh gaya, dobara AI mat bulao
   return send("Tool result (ye user ko nahi dikha, ab saaf jawab do, raw JSON mat dikhao):\n"+JSON.stringify(out));
  }
- if(depth>=3){depth=0;memBubble("Tool 3 baar chal chuka, jawab nahi bana. Upar ka result/error dekho.");return}
+ if(depth>=6){depth=0;memBubble("Tool 6 baar chal chuka, jawab nahi bana. Aakhri nateeja: "+lastOut.slice(0,500));return}
  try{
   const what=name==="linux"?"Linux par ye chalega:\n\n"+String(args.code||args.command||"").slice(0,800):name+" "+JSON.stringify(args).slice(0,800);
-  if(!confirm("AI ye kaam karna chahta hai. Ijazat do?\n\n"+what)){depth=0;return notice("Kaam rok diya")}
+  // sirf padhne wale tool ko "hamesha" ki ijazat; Linux, push, create, delete har baar poochte hain
+  const sc=name==="mcp"?json("conns").find(c=>c[0]===args.server):null;
+  const key=name==="mcp"?(sc&&/^(get|list|search)_/.test(args.tool)?sc[1]+"|"+args.tool:""):["weather","wiki","gh_repos","gh_read"].includes(name)?name:"";
+  if(!await askPerm(what,key)){depth=0;return notice("Kaam rok diya")}
+  if(cur!==chat){depth=0;return}
+  if(box&&!shown)box.remove(); // wahi jawab aage chalta hai, naya khali "Thought" nahi banta
+  var wait=el("div","ai","⏳ Tool chal raha hai…");$("chat").append(wait);bottom();
   if(name==="linux")notice("Linux par code chal raha hai…",15000);
   const gh=async(p,o={})=>{const r=await fetch("https://api.github.com"+p,{...o,headers:{Authorization:"Bearer "+get("ghtoken"),Accept:"application/vnd.github+json"}});if(!r.ok)throw Error("GitHub "+r.status);return r.json()};
   const repo=()=>{if(!/^[\w.-]+\/[\w.-]+$/.test(args.repo))throw Error("Invalid repo");return"/repos/"+args.repo};
@@ -437,13 +452,14 @@ async function runTool(text,shown){
   else if(name==="wiki"){const r=await fetch("https://hi.wikipedia.org/api/rest_v1/page/summary/"+encodeURIComponent(args.query));if(!r.ok)throw Error("Not found on Wikipedia");const d=await r.json();out={title:d.title,summary:d.extract}}
   else throw Error("No such tool");
  }catch(e){out="Error: "+e.message}
- if(name==="mcp"&&cur===chat)memBubble("🔧 "+args.tool+" → "+JSON.stringify(out).slice(0,500));
+ wait?.remove();lastOut=JSON.stringify(out);
  if(cur!==chat){depth=0;return}
  depth++;send("Tumne abhi ye tool chalaya: "+name+" "+JSON.stringify(args).slice(0,600)+". Wahi call dobara mat karo. Tool result (ab user ko saaf shabdon mein jawab do; error ho to error batao):\n"+JSON.stringify(out).slice(0,8000));
 }
 async function send(toolQ){
  if(typeof toolQ!=="string")toolQ=null;
  if(stop&&!toolQ)return stop.abort();
+ if(!toolQ)askNo?.();
  stopSpeak();
  const hidden=!!toolQ,q=toolQ||$("box").value.trim();if(!q&&!pendingFile)return;if(!hidden){memN=0;noTool=!pendingFile&&isSmall(q);linuxOK=wantsStart(q)}
  view(false);if(!hist.length)$("chat").textContent="";
@@ -494,7 +510,7 @@ async function send(toolQ){
   box.append(el("small","",label));
   if(error&&!shown&&!ctl.signal.aborted)box.append(el("small","err",error));
   if(get("autospeak")==="1")box.querySelector(".say").click();
-  hist.push({role:"user",content:q+(sent?" [file: "+sent.name+"]":""),...(hidden?{hidden:1}:{})},{role:"assistant",content:shown,think:t.slice(0,3000)});hist=hist.slice(-40);save();runTool(raw,shown);
+  hist.push({role:"user",content:q+(sent?" [file: "+sent.name+"]":""),...(hidden?{hidden:1}:{})},{role:"assistant",content:shown,think:t.slice(0,3000)});hist=hist.slice(-40);save();runTool(raw,shown,box);
   const u=JSON.parse(get("use","{}")),day=new Date().toLocaleDateString("en-CA");put("use",JSON.stringify({d:day,n:(u.d===day?u.n:0)+1}));
   if(document.hidden&&get("notify")&&window.Notification?.permission==="granted")navigator.serviceWorker?.ready.then(r=>r.showNotification("Orin",{body:"Reply ready"}));
  }else{box.className="err";box.textContent=ctl.signal.aborted?"Rok diya.":error||"Jawab nahi aaya.";if(!hidden){$("box").value=q;grow()}}
@@ -578,8 +594,8 @@ for(const[id,p]of Object.entries(P)){
  show();$("set").append(s)}
 {const s=el("section","");s.innerHTML=`<b>Kaggle GPU (token)</b> <small></small><p class="note">GPU notebook chalane ke liye Kaggle token seedha yahan paste karo, file upload nahi karna. Token Kaggle site par Settings &gt; API se milega. Token sirf is phone mein rehta hai, chat mein kabhi mat bhejo.</p><input type="password" placeholder="Kaggle token paste karo" autocomplete="off"><button type="button" data-save>Save token, check karke jodo</button><button type="button" data-remove>Remove token</button>`;
  const i=s.querySelector("input"),st=s.querySelector("small");
- const show=()=>st.textContent=json("conns").some(c=>String(c[1]).includes("kaggle.com"))?"Kaggle juda hai ✓ token laga hai":"Kaggle nahi juda, token nahi laga";
- s.querySelector("[data-save]").onclick=async e=>{const v=i.value.trim();if(!v)return notice("Pehle Kaggle token paste karo");if(!window.addMcp)return notice("Connectors page se Kaggle GPU jodo");e.target.disabled=true;await window.addMcp("Kaggle GPU","https://www.kaggle.com/mcp",v);i.value="";show();e.target.disabled=false};
+ const show=()=>{const k=json("conns").find(c=>String(c[1]).includes("kaggle.com"));st.textContent=!k?"Kaggle nahi juda, token nahi laga":k[4]?(k[4].ok===true?"🟢 ":k[4].ok===false?"🔴 ":"🟡 ")+k[4].msg:"Token save hai, abhi test nahi hua (Save dobara dabao)"}
+ s.querySelector("[data-save]").onclick=async e=>{const v=i.value.trim();if(!v)return notice("Pehle Kaggle token paste karo");if(!window.addMcp)return notice("Connectors page se Kaggle GPU jodo");e.target.disabled=true;const err=await window.addMcp("Kaggle GPU","https://www.kaggle.com/mcp",v);i.value="";show();if(err)st.textContent="🔴 "+err;e.target.disabled=false};
  s.querySelector("[data-remove]").onclick=()=>{i.value="";put("conns",JSON.stringify(json("conns").filter(c=>!String(c[1]).includes("kaggle.com"))));show();notice("Kaggle token hata diya")};
  show();$("set").append(s)}
 $("pick").value=get("pick","auto");if(!$("pick").value){const old=get("pick")||"";if(old.includes("|")){put("pickModel",old);$("pick").value=old.split("|")[0]}else $("pick").value="auto"}
@@ -638,6 +654,26 @@ function recUI(s){ // "off" | "rec" | "busy"
  $("wave").hidden=s==="busy";$("rectime").hidden=s==="busy";$("recmsg").hidden=s!=="busy";
  $("recstop").hidden=$("recsend").hidden=s!=="rec";
 }
+let recGen=0;
+async function sttPiece(blob){
+ if(blob.size<1500)return"";
+ try{const signal=AbortSignal.timeout(25000),data=await b64(blob),mime=(blob.type||"audio/webm").split(";")[0],key=get("key_gemini");
+  let t=key?await sttDirect(key,mime,data,signal):"";
+  if(!t){const r=await fetch(API.replace("/api/chat","/api/stt"),{method:"POST",signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({mime,data})});t=(await r.json().catch(()=>({}))).text||""}
+  return t||null}catch{return null}}
+function addPiece(m,blobP,heard){
+ const i=m.pieces.length,p={blobP};m.pieces.push(p);
+ p.text=blobP.then(b=>heard?sttPiece(b):"").then(t=>{p.val=t;if(mic===m){const x=m.pieces.map(q=>q.val===undefined?"…":q.val||"").join(" ").trim();liveBox.textContent=x;liveBox.hidden=!x;liveBox.scrollTop=liveBox.scrollHeight}return t})}
+async function finishPieces(m,mode){
+ const gen=recGen,out=await Promise.all(m.pieces.map(p=>p.text));
+ if(gen!==recGen)return; // delete daba diya
+ const bad=out.indexOf(null),ok=(bad<0?out:out.slice(0,bad)).filter(Boolean).join(" ");
+ liveBox.hidden=true;liveBox.textContent="";
+ if(ok){$("box").value=($("box").value+" "+ok).trim();grow()}
+ if(bad>=0)return transcribeAll(await Promise.all(m.pieces.slice(bad).map(p=>p.blobP)),mode==="send",liveText);
+ recUI("off");
+ if(!ok)return notice("Awaaz sunai nahi di. Mic dabakar thoda zor se bolo",8000);
+ if(mode==="send")send();else $("box").focus()}
 async function startRec(){
  if(mic)return notice("Recording pehle se chal rahi hai, bolo");
  if(micOpening)return notice("Mic khul raha hai… Allow aaye to Allow dabao",6000);
@@ -649,19 +685,21 @@ async function startRec(){
   stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
   const type=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus"].find(t=>MediaRecorder.isTypeSupported(t));
   let rec;try{rec=new MediaRecorder(stream,{...(type&&{mimeType:type}),audioBitsPerSecond:32000})}catch{rec=new MediaRecorder(stream)}
-  const m={rec,stream,chunks:[],segs:[],t0:Date.now(),cut:Date.now()};
+  const m={rec,stream,chunks:[],pieces:[],peak:0,quiet:0,t0:Date.now(),cut:Date.now()};liveBox.textContent="";liveBox.hidden=true;
   rec.ondataavailable=e=>{if(e.data.size)first.push(e.data)};const first=m.chunks;
   try{const AC=window.AudioContext||window.webkitAudioContext;m.ctx=new AC();m.an=m.ctx.createAnalyser();m.an.fftSize=256;m.buf=new Uint8Array(256);m.ctx.createMediaStreamSource(stream).connect(m.an);m.ctx.resume?.().catch(()=>{})}catch{m.an=null}
   mic=m;levels.fill(0);rec.start(250);
   stream.getAudioTracks().forEach(t=>t.onended=()=>{if(mic===m){notice("Mic band ho gaya. Doosri app mic use kar rahi ho to use band karke phir try karo",8000);endRec("cancel")}});
-  $("rectime").textContent="0:00";recUI("rec");$("toast").hidden=true;liveStart();
+  $("rectime").textContent="0:00";recUI("rec");$("toast").hidden=true;
   m.timer=setInterval(()=>{const s=Math.floor((Date.now()-m.t0)/1000);$("rectime").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");if(s>=600)return endRec("text");
-   if(Date.now()-m.cut>45000){try{const old=m.rec,part=m.chunks,next=new MediaRecorder(stream,{...(old.mimeType&&{mimeType:old.mimeType}),audioBitsPerSecond:32000});const fresh=m.chunks=[];m.cut=Date.now();next.ondataavailable=e=>{if(e.data.size)fresh.push(e.data)};m.segs.push(new Promise(ok=>{old.onstop=()=>ok(new Blob(part,{type:old.mimeType}))}));m.rec=next;next.start(250);old.stop()}catch{m.cut=Date.now()}}},500);
+       // 7 second baad jaise hi chup ho (ya 12 second par) tukda kaat kar text banne bhejo
+    const age=Date.now()-m.cut;
+    if(age>12000||(age>7000&&m.quiet>4)){try{const old=m.rec,part=m.chunks,heard=!m.an||m.peak>.08,next=new MediaRecorder(stream,{...(old.mimeType&&{mimeType:old.mimeType}),audioBitsPerSecond:32000});const fresh=m.chunks=[];m.cut=Date.now();m.peak=0;m.quiet=0;next.ondataavailable=e=>{if(e.data.size)fresh.push(e.data)};const done=new Promise(ok=>{old.onstop=()=>ok(new Blob(part,{type:old.mimeType}))});m.rec=next;next.start(250);old.stop();addPiece(m,done,heard)}catch{m.cut=Date.now()}}},500);
   let last=0;
   const loop=now=>{if(mic!==m)return;
    if(now-last>60){last=now;let v=0;
     if(m.an){m.an.getByteTimeDomainData(m.buf);let sum=0;for(const x of m.buf)sum+=(x-128)*(x-128);v=Math.min(1,Math.sqrt(sum/m.buf.length)/128*5)}
-    levels.push(v);levels.shift();levels.forEach((x,i)=>bars[i].style.height=Math.max(8,Math.round(x*100))+"%")}
+    m.peak=Math.max(m.peak,v);m.quiet=v<.08?m.quiet+1:0;levels.push(v);levels.shift();levels.forEach((x,i)=>bars[i].style.height=Math.max(8,Math.round(x*100))+"%")}
    m.raf=requestAnimationFrame(loop)};
   m.raf=requestAnimationFrame(loop);
  }catch(e){
@@ -684,7 +722,7 @@ function endRec(mode){ // "cancel" | "text" | "send"
  if(mode==="cancel"){m.rec.onstop=null;try{if(m.rec.state!=="inactive")m.rec.stop()}catch{}cleanup();recUI("off");return}
  recUI("busy");
  let did=false;
- const go=()=>{if(did)return;did=true;cleanup();Promise.all(m.segs).then(a=>transcribeAll([...a,new Blob(m.chunks,{type:(m.rec.mimeType||"audio/webm")})],mode==="send",liveText))};
+ const go=()=>{if(did)return;did=true;cleanup();addPiece(m,Promise.resolve(new Blob(m.chunks,{type:(m.rec.mimeType||"audio/webm")})),!m.an||m.peak>.08||!m.pieces.length);finishPieces(m,mode)};
  m.rec.onstop=go;setTimeout(go,2500); // onstop न आए तो भी अटकेगा नहीं
  try{if(m.rec.state!=="inactive")m.rec.stop();else go()}catch{go()}
 }
@@ -703,7 +741,8 @@ async function transcribeAll(parts,thenSend,fallback=""){
  for(let i=0;i<parts.length;i++){
   if(i)recUI("busy");
   const r=await transcribe(parts[i],false,parts.length===1?fallback:"");
-  if(r==="cancel"||r==="empty")return;
+  if(r==="cancel")return;
+  if(r==="empty"){if(i<parts.length-1)continue;break}
   if(r==="fail"){const b=el("button","act","Awaaz phir bhejo ("+(parts.length-i)+" hissa bacha)");b.onclick=()=>{b.remove();recUI("busy");transcribeAll(parts.slice(i),thenSend,fallback)};document.querySelector("footer").prepend(b);return}
  }
  if(thenSend)send();
@@ -722,6 +761,7 @@ async function transcribe(blob,thenSend,fallback=""){
    const r=await fetch(API.replace("/api/chat","/api/stt"),{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({mime,data})});
    const j=await r.json().catch(()=>({}));text=j.text||"";
    if(!text&&r.status===429)throw Error("limit");
+    if(!text&&j.error==="no key"&&!key)throw Error("nokey");
   }
   if(ctl.signal.aborted)throw Error(ctl.timedOut?"timeout":"cancel");
   recUI("off");
@@ -733,11 +773,11 @@ async function transcribe(blob,thenSend,fallback=""){
   recUI("off");
   if(e.message==="cancel")return"cancel";
   if(fallback){$("box").value=($("box").value+" "+fallback).trim();grow();if(thenSend)send();else $("box").focus();return}
-  setTimeout(()=>notice(e.message==="limit"?"Limit lag gayi, ek minute ruk kar phir bolo":e.message==="timeout"?"Text banne mein bahut der lagi, ruk gaya. Internet dekh kar phir try karo":"Awaaz nahi gayi. Internet dekh kar phir try karo",8000));return"fail";
+  setTimeout(()=>notice(e.message==="nokey"?"Awaaz ko text banane ke liye Gemini key chahiye. Settings mein Gemini API key lagao":e.message==="limit"?"Limit lag gayi, ek minute ruk kar phir bolo":e.message==="timeout"?"Text banne mein bahut der lagi, ruk gaya. Internet dekh kar phir try karo":"Awaaz nahi gayi. Internet dekh kar phir try karo",8000));return"fail";
  }finally{clearTimeout(killer);if(sttCtl===ctl)sttCtl=null}
 }
 $("mic").onclick=()=>{stopSpeak();startRec()};
-$("recdel").onclick=()=>{if(mic)endRec("cancel");else{sttCtl?.abort();sttCtl=null;recUI("off")}};
+$("recdel").onclick=()=>{recGen++;liveBox.hidden=true;if(mic)endRec("cancel");else{sttCtl?.abort();sttCtl=null;recUI("off")}};
 $("recstop").onclick=()=>endRec("text");
 $("recsend").onclick=()=>endRec("send");
 if(hist.length){save();hist=[];cur="";put("chat","");put("curId","")}draw();grow();menu(false);
@@ -750,7 +790,7 @@ fetch(SB+"/auth/v1/user",{headers:sbH()}).then(r=>r.ok?r.json():null).catch(()=>
 else if(location.hash.includes("error_description")){notice("Login fail: "+new URLSearchParams(location.hash.slice(1)).get("error_description"),8000);history.replaceState(null,"",location.pathname)}
 
 $("login").onclick=async()=>{
- if(sbUser){if(confirm("Log out? Chats on this device will be removed.")){["chats","chat","curId","sbUser","ghtoken","ghuser","conns"].forEach(k=>put(k,""));location.reload()}return}
+ if(sbUser){if(confirm("Log out? Chats on this device will be removed.")){["chats","chat","curId","sbUser","ghtoken","ghuser","conns","allow"].forEach(k=>put(k,""));location.reload()}return}
  const email=prompt("Enter your email and we will send a code"); if(!email)return;
  let r=await fetch(SB+"/auth/v1/otp",{method:"POST",headers:sbH(),body:JSON.stringify({email,create_user:true})});
  if(!r.ok){notice("Could not send the code, check the email");return}
@@ -766,7 +806,7 @@ $("login").onclick=async()=>{
 const css=el("style","",`.set{border:1px solid var(--l);border-radius:16px;background:var(--s);overflow:hidden}.set>details,.set>.it{margin:0;border-top:1px solid var(--l);color:var(--t);font-size:16px}.set>:first-child{border-top:0}.set summary,.it{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 16px}.set summary::after{margin-left:auto}.set details>div{border:0;margin:0;padding:0 16px 14px;white-space:normal;display:flex;flex-direction:column;gap:8px;align-items:flex-start}.it span{flex:1;min-width:0;line-height:1.35}.it small{line-height:1.4}.tile{width:40px;height:40px;border-radius:12px;background:var(--bg);display:grid;place-items:center;font-weight:700;flex:none}.page h3{font-size:15px;color:var(--d);margin-top:20px}.page .it button{min-width:44px;background:var(--bg)}.page .it button:disabled{opacity:.55;cursor:default;font-size:13px}`);document.head.append(css);
 const btn=(t,f)=>{const b=el("button","",t);b.onclick=f;return b},p=t=>el("small","",t);
 const today=()=>new Date().toLocaleDateString("en-CA");
-const logout=()=>{if(!confirm("Log out? Chats on this device will be removed. Synced chats come back when you log in."))return false;["chats","chat","curId","sbUser","ghtoken","ghuser","conns"].forEach(k=>put(k,""));location.reload();return true};
+const logout=()=>{if(!confirm("Log out? Chats on this device will be removed. Synced chats come back when you log in."))return false;["chats","chat","curId","sbUser","ghtoken","ghuser","conns","allow"].forEach(k=>put(k,""));location.reload();return true};
 const off=()=>"Not available yet. ";
 // Settings: ek grouped list
 const pg=$("pg-settings"),list=el("div","set");
@@ -843,15 +883,25 @@ function builtin(x){const[g,n,d,id,tl,ask,ok]=x,on=isOn(x);openDetailFor=()=>bui
  if(id==="gh"){f.main={t:on?"Disconnect / Remove":"Connect",f:()=>{if(!on){location.href="https://personal-ai-website.godanimeindian.workers.dev/api/github/login";return}put("ghtoken","");put("ghuser","");put("inst",JSON.stringify(have().filter(i=>i!=="gh")));notice("GitHub disconnected. Press Connect to reconnect.");builtin(x);draw()}};f.note=on?"Connected. Disconnect / Remove clears your GitHub account from this device; you can Connect / Install again anytime.":"Not connected. Connect / Install opens the GitHub login screen. The token stays on this device. The AI asks you before running any tool."}
  else{f.main={t:on?"Remove":"Add",f:()=>{put("inst",JSON.stringify(on?have().filter(i=>i!==id):[...have(),id]));notice(on?"Hata diya":"Added");builtin(x);draw()}};f.note="Once added, the AI will ask your permission before using it."}
  show(f)}
+const dot=x=>!x?.[4]?"":x[4].ok===true?"🟢 ":x[4].ok===false?"🔴 ":"🟡 ";
+async function health(u,tk,tools){
+ if(!/kaggle\.com/.test(u))return null;
+ const t=tools.map(t=>t.split("(")[0]).find(n=>/quota/i.test(n));
+ if(!t)return{ok:null,msg:"Juda hai, par token jaanchne wala tool nahi mila"};
+ let msg="";
+ for(const args of[{},{request:{}}]){try{const r=await fetch(MCPAPI,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:u,token:tk||"",tool:t,args})}),d=await r.json();
+   if(!r.ok)throw Error(d.error||"Test fail");if(/"isError"\s*:\s*true|unauthenticated|unauthorized/i.test(d.result))throw Error(String(d.result).slice(0,160));
+   return{ok:true,msg:"Test pass: Kaggle chal raha hai"}}catch(e){msg=e.message}}
+ return{ok:false,msg:"Test fail: "+msg}}
 async function addMcp(n,u,tk){
  if(!n)return notice("Enter a name");if(!/^https:\/\/[^\s]+$/.test(u))return notice("URL must start with https://");
  notice("Checking the server…",8000);
  try{const r=await fetch(MCPAPI,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:u,token:tk||""})}),d=await r.json();if(!r.ok)throw Error(d.error||"Could not connect");
-  const c=json("conns").filter(x=>x[1]!==u);c.push([n.slice(0,60),u,d.tools,tk||""]);put("conns",JSON.stringify(c));notice("Connected: "+d.tools.length+" tools",5000);mcpDetail(c.length-1);draw()}
- catch(e){notice("Could not connect: "+e.message,8000)}}
+  const c=json("conns").filter(x=>x[1]!==u);const h=await health(u,tk,d.tools);c.push([n.slice(0,60),u,d.tools,tk||"",h]);put("conns",JSON.stringify(c));notice(h?h.msg:"Connected: "+d.tools.length+" tools",8000);mcpDetail(c.length-1);draw()}
+ catch(e){const c=json("conns"),o=c.find(x=>x[1]===u);if(o){o[4]={ok:false,msg:e.message};put("conns",JSON.stringify(c));draw()}notice("🔴 Could not connect: "+e.message,8000);return e.message}}
 function mcpDetail(i){const c=json("conns"),x=c[i];if(!x)return mode(false);openDetailFor=()=>mcpDetail(i);
- show({name:x[0],dom:(()=>{try{return new URL(x[1]).hostname}catch{return""}})(),desc:x[1],on:true,list:(x[2]||[]).slice(0,12),
-  main:{t:"Check again",f:()=>addMcp(x[0],x[1],x[3])},more:[{t:"Remove",f:()=>{c.splice(i,1);put("conns",JSON.stringify(c));openDetailFor=null;notice("Hata diya");mode(false)}}],
+ show({name:x[0],dom:(()=>{try{return new URL(x[1]).hostname}catch{return""}})(),desc:x[4]?dot(x)+x[4].msg+" · "+x[1]:x[1],on:true,list:(x[2]||[]).slice(0,12),
+  main:{t:"Check again",f:()=>addMcp(x[0],x[1],x[3])},more:[{t:"Remove",f:()=>{c.splice(i,1);put("conns",JSON.stringify(c));put("allow","");openDetailFor=null;notice("Hata diya");mode(false)}}],
   note:"The AI asks your permission before running any tool."})}
 function dirDetail(e){const[n,d,u,dom,tk]=e;if(tk)return openForm(n,u);openDetailFor=null;show({name:n,dom,desc:d+". No login needed.",on:false,main:{t:"Add",f:()=>addMcp(n,u,"")},note:"The server is asked for its tool list when you add it; if that fails, nothing is added."})}
 function openForm(pn,pu){openDetailFor=null;show({name:pn||"Custom connector",desc:"Any remote MCP server. Enter a name, then the URL. Token sirf tab jab server maange (Kaggle: Settings > API se token). Token isi phone mein rehta hai, chat mein kabhi mat bhejo.",on:false,field:{ph:"MCP URL (https://...)"},main:{t:"Check karke jodo",f:async u=>{await addMcp(nm.value.trim()||pn||"Custom",u,tok.value.trim())}},note:"Token optional hai. The server is checked before adding."});
@@ -862,7 +912,7 @@ const prow=(dom,n,d,on,f)=>{const it=el("button","it");it.type="button";const tx
 let tab="avail";const ctabs=el("div","ctabs");const tA=btn("Available",()=>{tab="avail";draw()}),tC=btn("Connected",()=>{tab="conn";draw()});ctabs.append(tA,tC);
 const draw=()=>{tA.className=tab==="avail"?"on":"";tC.className=tab==="conn"?"on":"";out.textContent="";const q=search.value.toLowerCase(),groups={},hit=(...a)=>a.join(" ").toLowerCase().includes(q);
  for(const x of items){const[g,n,d,id]=x;if(!hit(n,d,g))continue;const on=isOn(x);if(tab==="conn"&&!on)continue;(groups[g]??=[]).push(prow(DOM[id],n,d,on,()=>builtin(x)))}
- json("conns").forEach((x,i)=>{if(!hit(x[0],x[1]))return;(groups.Productivity??=[]).push(prow((()=>{try{return new URL(x[1]).hostname}catch{return""}})(),x[0],(x[2]||[]).length+" tools · MCP",true,()=>mcpDetail(i)))});
+ json("conns").forEach((x,i)=>{if(!hit(x[0],x[1]))return;(groups.Productivity??=[]).push(prow((()=>{try{return new URL(x[1]).hostname}catch{return""}})(),dot(x)+x[0],(x[2]||[]).length+" tools · MCP",true,()=>mcpDetail(i)))});
  const have2=new Set(json("conns").map(x=>x[1]));
  if(tab==="avail")for(const e of DIR){if(have2.has(e[2])||!hit(e[0],e[1]))continue;(groups.Productivity??=[]).push(prow(e[3],e[0],e[1],false,()=>dirDetail(e)))}
  for(const g of["Featured","Productivity"])if(groups[g]){const s2=el("div","set");s2.append(...groups[g]);out.append(el("h3","",g),s2)}
