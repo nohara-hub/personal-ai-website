@@ -769,11 +769,17 @@ async function send(toolQ,note){
   const u=JSON.parse(get("use","{}")),day=new Date().toLocaleDateString("en-CA");put("use",JSON.stringify({d:day,n:(u.d===day?u.n:0)+1}));
   if(document.hidden&&get("notify")&&window.Notification?.permission==="granted")navigator.serviceWorker?.ready.then(r=>r.showNotification("Orin",{body:"Jawab taiyaar hai"}));
   }else{box.className="err";box.textContent=ctl.signal.aborted?"Rok diya.":error||"Jawab nahi aaya.";
-  // haath se chuna AI fail ho to khud switch nahi hoga; user dabaye tabhi doosre AI se jawab
-  if(!ctl.signal.aborted&&!hidden&&(manual||(first!=="auto"&&first!=="free"))){
-   const sw=el("button","act","Doosre AI se jawab lo");sw.type="button";
-   sw.onclick=()=>{put("pick","auto");put("pickModel","");$("pick").value="auto";if(window.modelUI)modelUI();box.remove();$("box").value=q;grow();send()};
-   box.append(document.createElement("br"),sw)}
+  if(!hidden&&sent)lastSentFile={q,file:sent}; // galti par bhi file yaad rakho, dobara lagani na pade
+  // Galti ke neeche refresh nishan: dabane par doosra AI usi sawal+ZIP/file par jawab dega
+  if(!ctl.signal.aborted){
+   const acts=el("div","acts"),sw=iconBtn("again","Doosre AI se jawab lo"),swT=el("button","act","Doosre AI se jawab lo");swT.type="button";
+   const retry=()=>{if(stop)return notice("Pehle chalta hua jawab rukne do");
+    if(manual||(first!=="auto"&&first!=="free")){put("pick","auto");put("pickModel","");$("pick").value="auto";if(window.modelUI)modelUI()}
+    const ub=box.previousElementSibling;if(!hidden&&ub?.classList.contains("user"))ub.remove();
+    box.remove();
+    if(!hidden){$("box").value=q;if(sent&&!pendingFile){pendingFile=sent;showAttachCard({...sent,sub:(KIND_LABEL[sent.kind]||"File")+" · "+fmtSize(sent.size||0)+" · taiyaar hai, dobara lagana nahi padega",play:sent.kind==="audio"})}grow();send()}
+    else send(q,note)};
+   sw.onclick=retry;swT.onclick=retry;acts.append(sw,swT);box.append(acts)}
   if(stick)bottom();if(!hidden){$("box").value=q;grow()}}
 }
 let mem=[];try{mem=JSON.parse(get("mem")||"[]")}catch{}
@@ -987,7 +993,7 @@ async function unzipFast(f){
   if(budget<=0)break;
   if(!ZIP_TEXT.test(e.name))continue;
   try{
-   const r=await zipExtract(f,e,60000); // pehle jawab ke liye itna kaafi; poori file peeche aayegi
+   const r=await zipExtract(f,e,13000); // pehle jawab ke liye itna kaafi; poori file peeche aayegi, isliye card turant taiyaar
    const row=zipFileRow(e,r);if(r.truncated)row.partial=true;files.push(row);
    if(r.text){const first=Math.min(12000,budget,r.text.length);budget-=first;
     parts.push("\n--- "+e.name+" ("+r.text.length+" akshar"+(r.truncated?"+":"")+", "+row.parts+" part) ---\n"+r.text.slice(0,first)+(r.text.length>first||r.truncated?"\n[... baaki zip_read{file:'"+e.name+"',part:2} se padho]":""))}
