@@ -13,4 +13,10 @@
   "ai": {
     "binding": "AI"
   }
+  // KV judte hi rate-limit/cooldown/daily-limit restart par bhi bacheinge. Bina KV site chalti hai (in-memory).
+  // Lagana ho to: Cloudflare dashboard > Workers & Pages > KV > Create namespace, naam "orin-usage",
+  // phir is Worker > Settings > Bindings > KV namespace, variable name "USAGE" chuno.
+  // Ya neeche wala hissa comment se bahar karke asli namespace id daalo:
+  // , "kv_namespaces": [{ "binding": "USAGE", "id": "YAHAN_NAMESPACE_ID" }]
+  // Pakki rate-limit ke liye (optional): "ratelimits": [{ "name": "LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }]
 }
