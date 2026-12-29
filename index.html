@@ -52,6 +52,20 @@ footer{padding:8px 12px 10px}
 .bar button{display:inline-flex;align-items:center;justify-content:center;flex:none}
 #attach.on{color:var(--lk)}
 #attach.busy{opacity:.6;pointer-events:none}#attach.busy svg{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+#attachcard{order:-2;flex:1 1 100%;display:flex;gap:10px;align-items:center;background:var(--bg);border:1px solid var(--l);border-radius:16px;padding:8px;margin:2px 2px 6px;min-width:0}
+#attachcard .thumb{width:56px;height:56px;flex:none;border-radius:10px;object-fit:cover;background:var(--s)}
+#attachcard video.thumb{object-fit:cover}
+#attachcard .fic{width:56px;height:56px;flex:none;border-radius:10px;background:var(--s);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--d);gap:2px}
+#attachcard .fic svg{width:22px;height:22px}
+#attachcard .meta{flex:1;min-width:0}
+#attachcard .fname{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#attachcard .fsub{font-size:13px;color:var(--d);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#attachcard .pct{font-size:15px;font-weight:700;color:var(--lk);font-variant-numeric:tabular-nums;flex:none;min-width:3em;text-align:right}
+#attachcard .spin{width:20px;height:20px;flex:none;border:2.5px solid var(--l);border-top-color:var(--lk);border-radius:50%;animation:spin .8s linear infinite}
+#attachcard .x{flex:none;width:36px;height:36px;min-width:36px;min-height:36px;border-radius:50%;background:var(--t);color:var(--bg);display:inline-flex;align-items:center;justify-content:center;font-size:16px}
+#attachcard .play{flex:none;width:44px;height:44px;border-radius:50%;background:var(--a);color:var(--on);display:inline-flex;align-items:center;justify-content:center}
+#attachcard .bar2{height:4px;border-radius:2px;background:var(--l);margin-top:5px;overflow:hidden}
+#attachcard .bar2 i{display:block;height:100%;background:var(--a);border-radius:2px;transition:width .2s}
 .bar{flex-wrap:wrap}.bar #box{order:-1;flex:1 1 100%}.bar #modelbtn{max-width:55%}.bar #mic{margin-left:auto}
 textarea{flex:1;min-width:0;resize:none;outline:0;max-height:150px;padding:8px 12px}
 #mic,#send{width:44px;height:44px;border-radius:50%}
@@ -113,8 +127,8 @@ dialog.dlg input,dialog.dlg textarea{width:100%;box-sizing:border-box;border:1px
 <main id="chat"></main>
 <div id="set" hidden></div>
 <div id="toast" role="status" hidden></div>
-<footer><div id="modellist" hidden></div><div class="bar">
-<button id="attach" aria-label="Photo ya file jodo"><svg viewBox="0 0 24 24"><path d="M20 11l-8.5 8.5a5 5 0 01-7-7L13 4a3.5 3.5 0 015 5l-8.5 8.5a2 2 0 01-3-3L14 8"/></svg></button><button id="modelbtn" aria-label="Model badlo"></button><input id="file" type="file" accept="image/*,.pdf,.txt,.md,.zip,application/zip" hidden>
+<footer><div id="modellist" hidden></div><div class="bar"><div id="attachcard" hidden></div>
+<button id="attach" aria-label="Photo, music, video ya file jodo"><svg viewBox="0 0 24 24"><path d="M20 11l-8.5 8.5a5 5 0 01-7-7L13 4a3.5 3.5 0 015 5l-8.5 8.5a2 2 0 01-3-3L14 8"/></svg></button><button id="modelbtn" aria-label="Model badlo"></button><input id="file" type="file" accept="image/*,video/*,audio/*,.pdf,.txt,.md,.zip,application/zip,.mp3,.wav,.m4a,.ogg,.aac,.flac,.mp4,.webm,.mov" hidden>
 <textarea id="box" rows="1" placeholder="Yahan likho…" aria-label="Message likho"></textarea>
 <button id="mic" aria-label="Bol kar likho"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 00-3 3v5a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3"/></svg></button>
 <button id="send" aria-label="Bhejo"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
@@ -198,6 +212,34 @@ function authUI(){const b=$("login"),g=$("glogin"),w=$("authwho"),a=$("avatar");
 const el=(tag,cls,text="")=>{const e=document.createElement(tag);e.className=cls;e.textContent=text;return e};
 const bar=document.querySelector(".bar");
 let pendingFile=null;
+let attachSeq=0,attachLoading=false; // X dabane ya nayi file par purana loading kaam radd
+const fmtSize=n=>n>=1000000?(n/1000000).toFixed(n>=10000000?0:1)+" MB":Math.max(1,Math.round(n/1000))+" KB";
+const KIND_LABEL={image:"Photo",zip:"ZIP",audio:"Music / Awaaz",video:"Video",file:"File"};
+function hideAttachCard(){attachLoading=false;const c=$("attachcard");c.hidden=true;c.textContent="";$("attach").classList.remove("on","busy")}
+function removePending(){attachSeq++;if(pendingFile?.url)URL.revokeObjectURL(pendingFile.url);pendingFile=null;hideAttachCard();$("file").value="";$("box").placeholder="Yahan likho…";grow()}
+function showAttachCard(o){ // {kind,name,size,url,loading,pct,sub,play}
+ attachLoading=!!o.loading;const c=$("attachcard");c.textContent="";c.hidden=false;$("attach").classList.add("on");
+ if(o.kind==="image"&&o.url){const im=document.createElement("img");im.className="thumb";im.src=o.url;im.alt="";c.append(im)}
+ else if(o.kind==="video"&&o.url){const v=document.createElement("video");v.className="thumb";v.src=o.url;v.controls=true;v.muted=true;v.playsInline=true;v.preload="metadata";c.append(v)}
+ else{const d=el("div","fic");d.innerHTML='<svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v4h4"/></svg>';d.append(el("span","",o.kind==="zip"?"ZIP":o.kind==="audio"?"MUSIC":o.kind==="video"?"VIDEO":"FILE"));c.append(d)}
+ const meta=el("div","meta"),nm=el("div","fname",o.name),sb=el("div","fsub",o.sub||"");
+ sb.id="attachsub";meta.append(nm,sb);
+ if(o.pct!=null){const b=el("div","bar2"),i=document.createElement("i");i.id="attachbar";i.style.width=o.pct+"%";b.append(i);meta.append(b)}
+ c.append(meta);
+ if(o.loading)c.append(el("span","spin"));
+ if(o.pct!=null){const pc=el("span","pct",o.pct+"%");pc.id="attachpct";c.append(pc)}
+ if(o.play){const b=el("button","play");b.type="button";b.setAttribute("aria-label","Music bajao / roko");
+  b.innerHTML='<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+  const au=document.createElement("audio");au.src=o.url;au.preload="metadata";
+  au.onloadedmetadata=()=>{if(isFinite(au.duration))sb.textContent=(o.sub||"")+" · "+Math.floor(au.duration/60)+":"+String(Math.round(au.duration%60)).padStart(2,"0")};
+  au.onended=()=>b.innerHTML='<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+  b.onclick=()=>{if(au.paused){au.play().catch(()=>notice("Music nahi baja"));b.innerHTML='<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>'}
+   else{au.pause();b.innerHTML='<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>'}};
+  c.append(b,au)}
+ const x=el("button","x","✕");x.type="button";x.setAttribute("aria-label","File hatao");x.onclick=removePending;c.append(x);
+}
+function attachPct(pct,sub){const pc=$("attachpct"),b=$("attachbar"),sb=$("attachsub");
+ if(pc)pc.textContent=pct+"%";if(b)b.style.width=pct+"%";if(sub&&sb)sb.textContent=sub}
 let chats=json("chats"),hist=json("chat"),cur=get("curId"),stop=null;
 
 // छोटा संदेश (alert की जगह)
@@ -636,10 +678,10 @@ async function send(toolQ,note){
  if(stop&&!toolQ)return stop.abort();
  if(!toolQ)askNo?.();
  stopSpeak();
- const hidden=!!toolQ,q=toolQ||$("box").value.trim();if(!q&&!pendingFile)return;if(!hidden){memN=0;memSent=false;noTool=!pendingFile&&isSmall(q);linuxOK=wantsStart(q)||!!pendingFile?.zipText}
+ const hidden=!!toolQ,q=toolQ||$("box").value.trim();if(!hidden&&attachLoading)return notice("File taiyaar ho rahi hai, percent poora hone do phir bhejo");if(!q&&!pendingFile)return;if(!hidden){memN=0;memSent=false;noTool=!pendingFile&&isSmall(q);linuxOK=wantsStart(q)||!!pendingFile?.zipText}
  view(false);if(!hist.length)$("chat").textContent="";
  if(!hidden){$("box").value="";grow()}
- const box=el("div","ai");if(!hidden)$("chat").append(el("div","user",q));$("chat").append(box);paint(box,"","");bottom();
+ const box=el("div","ai");if(!hidden)$("chat").append(el("div","user",q+(pendingFile?(q?"\n":"")+"📎 "+pendingFile.name+" ("+fmtSize(pendingFile.size||0)+")":"")));$("chat").append(box);paint(box,"","");bottom();
  const ctl=stop=new AbortController();bar.classList.add("busy");$("send").innerHTML='<svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></svg>';$("send").ariaLabel="Roko";
  if($("plugmem").checked&&/yaad rakho|^remember\b/i.test(q)){const f=q.replace(/yaad rakho|remember/i,"").trim()||q;if(!mem.some(m=>m.toLowerCase()===f.toLowerCase()))mem.push(f);mem=mem.slice(-50);put("mem",JSON.stringify(mem));memUI();notice("🧠 Yaad rakh liya")}
  const light=noTool&&!hidden;
@@ -659,7 +701,9 @@ async function send(toolQ,note){
     :" LINUX BAND HAI is message par: user ne kaam start karne ko NAHI kaha, linux tool/code run bilkul mat karo. Website/app/code ki baat ho to pehle poochho kya banana hai, user ka idea lo, apna sujhaav aur chhota plan do, phir bolo: jab tum 'start karo' bologe tabhi kaam shuru karunga."):"")
   +srvCtx
   +($("custom").value.trim()?" User ki custom instruction: "+$("custom").value.trim():""));
- const msgs=[{role:"system",content:sys},...cleanHist(hist).slice(-20).map(m=>({role:m.role,content:m.content})),{role:"user",content:(q||(pendingFile?.zipText?"Ye ZIP file di hai. Abhi sirf upar-upar se dekhkar batao ki poora nahi padha, thoda padha hai, andar ye-ye dikha; phir poochho ki tum bolo to poora padhkar dekhta hoon. Abhi kaam shuru mat karo.":"Is file/photo ko dekho aur iske baare mein batao."))+(pendingFile?.zipText?"\n\n"+pendingFile.zipText:""),...(pendingFile&&!pendingFile.zipText?{file:pendingFile}:{})}];
+ const msgs=[{role:"system",content:sys},...cleanHist(hist).slice(-20).map(m=>({role:m.role,content:m.content})),{role:"user",content:(q||(pendingFile?.zipText?"Ye ZIP file di hai. Abhi sirf upar-upar se dekhkar batao ki poora nahi padha, thoda padha hai, andar ye-ye dikha; phir poochho ki tum bolo to poora padhkar dekhta hoon. Abhi kaam shuru mat karo.":pendingFile?.kind==="audio"?"Is music/awaaz ke baare mein batao.":pendingFile?.kind==="video"?"Is video ko dekho aur iske baare mein batao.":"Is file/photo ko dekho aur iske baare mein batao."))+(pendingFile?.zipText?"\n\n"+pendingFile.zipText:"")+(pendingFile?.metaText?"\n\n"+pendingFile.metaText:""),...(pendingFile?.data?{file:{name:pendingFile.name,mime:pendingFile.mime,data:pendingFile.data}}:{})}];
+ const sentFile=hidden?null:pendingFile;
+ if(sentFile){pendingFile=null;hideAttachCard();$("file").value="";$("box").placeholder="Yahan likho…"}
  const first=$("pick").value,manual=get("pickModel");
  const SERVER=["gemini","groq","zai","openrouter","mistral","cerebras","cloudflare"];
  let tries,error="";
@@ -693,7 +737,7 @@ async function send(toolQ,note){
    error="Connect nahi ho paya. Internet check karo, ya lagi hui key galat ho sakti hai.";dead.add(ck(id,model));if(t||a){error="";break}
   }
  }
- const sent=pendingFile;pendingFile=null;$("attach").classList.remove("on");$("box").placeholder="Yahan likho…";$("file").value="";stop=null;bar.classList.remove("busy");$("send").innerHTML=sendIcon;$("send").ariaLabel="Bhejo";grow();
+ const sent=sentFile;stop=null;bar.classList.remove("busy");$("send").innerHTML=sendIcon;$("send").ariaLabel="Bhejo";grow();
  if(!box.isConnected)return; // बीच में दूसरी चैट खोल ली
  const raw=a;
  if(noTool&&!hidden&&!stripTool(a)){ // model khali/tool de to sawal hisaab se chhota sahi jawab, wahi lipi
@@ -734,7 +778,7 @@ $("plugmem").onchange=e=>put("plugmem",e.target.checked?"1":"0");$("plugweb").on
 $("agent").value=get("agent")||"";$("agent").onchange=e=>put("agent",e.target.value);
 const icon=u=>{try{const d=new URL(u).hostname;return `<img src="https://www.google.com/s2/favicons?domain=${d}&sz=64" width="28" height="28" style="border-radius:6px;vertical-align:middle;margin-right:8px" alt="">`}catch(e){return "🔌 "}};
 $("conns").innerHTML=[["GitHub","https://github.com"]].map(([n,u])=>`<div class="plug"><span style="flex:1">${icon(u)}${n}</span><a href="${u}"><button>Jodo</button></a><button id="ghoff">Todo (disconnect)</button></div>`).join("");
-$("tools").innerHTML=[["Memory","zaroori baat aur ruke kaam ki halat khud yaad rakhta hai"],["Web search","taaza jaankari ke liye Settings se on karo"],["Awaaz","jawab suno, bol kar likho"],["Photo / File","photo bhej kar sawal poochho"]].map(([n,d])=>`<div class="plug"><span style="flex:1"><b>${n}</b><br><small>${d}</small></span></div>`).join("");
+$("tools").innerHTML=[["Memory","zaroori baat aur ruke kaam ki halat khud yaad rakhta hai"],["Web search","taaza jaankari ke liye Settings se on karo"],["Awaaz","jawab suno, bol kar likho"],["Photo / Music / Video / File","photo, music, video, ZIP bhej kar sawal poochho"]].map(([n,d])=>`<div class="plug"><span style="flex:1"><b>${n}</b><br><small>${d}</small></span></div>`).join("");
 function plugins(q){
  const conns=json("conns"),c=conns.map(x=>x[0]+(x[2]?.length?" (tools: "+x[2].join(", ")+")":""));
  const codeQ=/code|linux|website|app|html|canvas|video|animation|program|script|bug|कोड|वेबसाइट|ऐप/i.test(q||"");
@@ -928,19 +972,75 @@ async function unzipText(f,onProg){
  return{count:list.length,text:"[ZIP file ke andar ye hai]\nFiles: "+list.join(", ")+(parts.length?"\n"+parts.join("\n"):"\n(Koi padhne wali text file nahi mili, sirf upar wali list hai)")+"\n[ZIP khatm]"};
 }
 $("file").onchange=async()=>{const f=$("file").files[0];if(!f)return;
- const isZip=/\.zip$/i.test(f.name)||f.type==="application/zip"||f.type==="application/x-zip-compressed";
- if(f.size>(isZip?100000000:4000000)){notice(isZip?"ZIP 100MB se chhoti rakho":"File 4MB se chhoti rakho");$("file").value="";return}
- if(isZip){const mb=Math.max(1,Math.round(f.size/1000000));
-  $("attach").classList.add("busy");notice("ZIP khul rahi hai ("+mb+" MB)… rukna, band mat karna",60000);
-  try{let lastPct=-1;
-   const z=await unzipText(f,pct=>{if(pct>=lastPct+10){lastPct=pct;notice("ZIP khul rahi hai ("+mb+" MB)… "+pct+"%",60000)}});
-   pendingFile={name:f.name,mime:"application/zip",zipText:z.text};
-   $("attach").classList.add("on");$("box").placeholder="ZIP jud gayi ("+z.count+" files): "+f.name;grow();
+ const seq=++attachSeq;
+ if(pendingFile?.url)URL.revokeObjectURL(pendingFile.url);
+ pendingFile=null;
+ const ext=(f.name.split(".").pop()||"").toLowerCase();
+ const kind=/\.zip$/i.test(f.name)||/zip/.test(f.type)?"zip"
+  :f.type.startsWith("image/")||/^(jpg|jpeg|png|gif|webp|bmp|heic)$/.test(ext)?"image"
+  :f.type.startsWith("audio/")||/^(mp3|wav|m4a|ogg|aac|flac)$/.test(ext)?"audio"
+  :f.type.startsWith("video/")||/^(mp4|webm|mov|mkv)$/.test(ext)?"video":"file";
+ const mime=f.type||{mp3:"audio/mpeg",wav:"audio/wav",m4a:"audio/mp4",ogg:"audio/ogg",aac:"audio/aac",flac:"audio/flac",mp4:"video/mp4",webm:"video/webm",mov:"video/quicktime",pdf:"application/pdf",txt:"text/plain",md:"text/markdown"}[ext]||"application/octet-stream";
+ // Seema saaf: ZIP 100MB (sirf text khulta hai), music/video card 100MB (badi ho to AI ko sirf naam/size),
+ // photo/PDF/text 4MB (poori file AI ko jaati hai)
+ const limit=kind==="zip"||kind==="audio"||kind==="video"?100000000:4000000;
+ if(f.size>limit){notice(kind==="zip"?"ZIP 100MB se chhoti rakho":kind==="audio"?"Music 100MB se chhota rakho":kind==="video"?"Video 100MB se chhota rakho":"Photo/file 4MB se chhoti rakho");$("file").value="";return}
+ const url=kind==="image"||kind==="audio"||kind==="video"?URL.createObjectURL(f):null;
+ const base={name:f.name,mime,size:f.size,kind,url};
+ const metaHead="["+KIND_LABEL[kind]+" file di hai: "+f.name+", size "+fmtSize(f.size)+", type "+mime+"]";
+ try{
+  if(kind==="zip"){const mb=Math.max(1,Math.round(f.size/1000000));
+   showAttachCard({...base,loading:true,pct:0,sub:"ZIP · "+fmtSize(f.size)+" · khul rahi hai…"});
+   const z=await unzipText(f,pct=>{if(seq===attachSeq)attachPct(pct,"ZIP · "+fmtSize(f.size)+" · khul rahi hai…")});
+   if(seq!==attachSeq)return;
+   pendingFile={...base,zipText:z.text};
+   showAttachCard({...base,sub:"ZIP · "+fmtSize(f.size)+" · "+z.count+" files, taiyaar hai"});
    notice("ZIP jud gayi, "+z.count+" files mili. Bhejo dabao, AI padhkar samjhega");
-  }catch(e){notice(e.message||"ZIP khul nahi payi");$("file").value=""}
-  $("attach").classList.remove("busy");
-  return}
- const rd=new FileReader();rd.onload=()=>{pendingFile={name:f.name,mime:f.type||"text/plain",data:String(rd.result).split(",")[1]};$("attach").classList.add("on");$("box").placeholder="File jud gayi: "+f.name;grow()};rd.readAsDataURL(f)};
+  }else if(kind==="audio"){
+   // 8MB tak awaaz ko text (transcription) maujooda Gemini route se; na bane to file Gemini ko sunne jayegi.
+   // Usse badi music par card/play chalega, AI ko sirf naam/size jayega, saaf likha jayega.
+   if(f.size<=8000000){
+    showAttachCard({...base,loading:true,pct:0,sub:"Music · "+fmtSize(f.size)+" · file padh raha hai…",play:true});
+    const data=await readB64(f,pct=>{if(seq===attachSeq)attachPct(pct,"Music · "+fmtSize(f.size)+" · file padh raha hai…")});
+    if(seq!==attachSeq)return;
+    showAttachCard({...base,loading:true,sub:"Music · "+fmtSize(f.size)+" · awaaz ko text bana raha hai…",play:true});
+    const text=await transcribeBlob(f,mime,data).catch(()=>"");
+    if(seq!==attachSeq)return;
+    if(text){pendingFile={...base,metaText:metaHead+"\nAwaaz ka text (transcription):\n"+text.slice(0,20000)};
+     showAttachCard({...base,sub:"Music · "+fmtSize(f.size)+" · text ban gaya, taiyaar hai",play:true});
+     notice("Music jud gaya, awaaz ka text bhi ban gaya. Bhejo dabao")}
+    else{pendingFile={...base,data,metaText:metaHead+"\nAwaaz ka text nahi ban paya, file saath bheji hai. Tum sun sakte ho to sun kar jawab do, nahi sun sakte to saaf bolo ki sirf naam/size mila hai, awaaz nahi suni."};
+     showAttachCard({...base,sub:"Music · "+fmtSize(f.size)+" · text nahi bana, file jayegi",play:true});
+     notice("Music jud gaya, par awaaz ka text nahi bana. Bhejo dabao, AI sunne ki koshish karega",6000)}
+   }else{
+    pendingFile={...base,metaText:metaHead+"\nMusic 8MB se badi hai, isliye AI ko sirf naam/size/type gaya hai, awaaz nahi gayi. User ko saaf bolo ki tumne music suna nahi hai, sirf naam mila hai; chhoti file (8MB tak) de to sun/text bana sakte ho."};
+    showAttachCard({...base,sub:"Music · "+fmtSize(f.size)+" · badi hai, AI ko sirf naam jayega",play:true});
+    notice("Music jud gaya, par 8MB se badi hai isliye AI ko sirf naam jayega, awaaz nahi",7000);
+   }
+  }else if(kind==="video"&&f.size>4000000){
+   pendingFile={...base,metaText:metaHead+"\nVideo 4MB se badi hai, isliye AI ko sirf naam/size/type gaya hai, video nahi gayi. User ko saaf bolo ki tumne video dekhi nahi hai, sirf naam mila hai; chhoti video (4MB tak) de to dekh sakte ho."};
+   showAttachCard({...base,sub:"Video · "+fmtSize(f.size)+" · badi hai, AI ko sirf naam jayega"});
+   notice("Video jud gayi, par 4MB se badi hai isliye AI ko sirf naam jayega",7000);
+  }else{
+   showAttachCard({...base,loading:true,pct:0,sub:KIND_LABEL[kind]+" · "+fmtSize(f.size)+" · file padh raha hai…"});
+   const data=await readB64(f,pct=>{if(seq===attachSeq)attachPct(pct,KIND_LABEL[kind]+" · "+fmtSize(f.size)+" · file padh raha hai…")});
+   if(seq!==attachSeq)return;
+   pendingFile={...base,data,metaText:kind==="video"?metaHead:""};
+   showAttachCard({...base,sub:KIND_LABEL[kind]+" · "+fmtSize(f.size)+" · taiyaar hai"});
+   notice(KIND_LABEL[kind]+" jud gaya. Bhejo dabao");
+  }
+ }catch(e){if(seq!==attachSeq)return;pendingFile=null;hideAttachCard();$("file").value="";notice(e.message||"File nahi khul payi")}
+ grow()};
+function readB64(f,onPct){return new Promise((ok,no)=>{const rd=new FileReader();
+ rd.onprogress=e=>{if(e.lengthComputable)onPct(Math.min(100,Math.round(e.loaded*100/e.total)))};
+ rd.onload=()=>{onPct(100);ok(String(rd.result).split(",")[1])};
+ rd.onerror=()=>no(Error("File padh nahi payi"));rd.readAsDataURL(f)})}
+async function transcribeBlob(f,mime,data){ // maujooda mic wala Gemini route: apni key, warna server
+ const signal=AbortSignal.timeout(90000),key=get("key_gemini");
+ let t=key?await sttDirect(key,mime,data,signal):"";
+ if(!t){const r=await fetch(API.replace("/api/chat","/api/stt"),{method:"POST",signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({mime,data})});
+  t=(await r.json().catch(()=>({}))).text||""}
+ return t}
 const setAuto=on=>{put("autospeak",on?"1":"");$("speakall").setAttribute("aria-pressed",on?"true":"false")};
 setAuto(get("autospeak")==="1");
 $("speakall").onclick=()=>{const on=get("autospeak")!=="1";setAuto(on);if(!on)stopSpeak();notice(on?"Jawab apne aap sunaya jayega":"Apne aap sunana band hai")};
@@ -1341,7 +1441,7 @@ const scanRegen=()=>document.querySelectorAll("#chat .ai .acts:not([data-g])").f
   // purana sawal+jawab screen se hatao (uske baad ke tool/memory bubble bhi)
   let n=lastUser;while(n){const nx=n.nextSibling;n.remove();n=nx}
   $("box").value=q;
-  if(!pendingFile&&lastSentFile&&lastSentFile.q===q){pendingFile=lastSentFile.file;$("attach").classList.add("on");$("box").placeholder="File jud gayi: "+pendingFile.name}
+  if(!pendingFile&&lastSentFile&&lastSentFile.q===q){pendingFile=lastSentFile.file;showAttachCard({...pendingFile,sub:(KIND_LABEL[pendingFile.kind]||"File")+" · "+fmtSize(pendingFile.size||0)+" · taiyaar hai",play:pendingFile.kind==="audio"})}
   grow();send()};
  const rate=a.querySelector("[data-rate]");if(rate)a.insertBefore(b,rate);else a.append(b)});
 new MutationObserver(ms=>{if(actsAdded(ms))scanRegen()}).observe($("chat"),{childList:true,subtree:true});scanRegen();
