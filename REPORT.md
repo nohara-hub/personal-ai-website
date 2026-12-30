@@ -1,76 +1,67 @@
-# Orin — Phase 1 Report (Strong Foundation)
+# Orin — Phase 2 Report (Coding Agent Core + Compact Sticky Top TTS Bar)
 
-## Phase Status
-- **Current work:** **Phase 1 ONLY** (Strong Foundation). **Phase 2 has NOT started.**
-- **Base used:** Built on the previously attached `personal-ai-website-main_(1)_(6)-aqoa90.zip` + our `orin-english-fixed.zip` fixes (`sw.js` bumped to `orin-v101`).
-  - **Note for Muse AI:** No `Orin v100` ZIP was attached in this turn. Please diff carefully against live `v100` before pushing so no `v100`-only changes are overwritten.
+## Base & Version
+- **Base used:** Live `orin-v101-live-2026-12-30.zip` (commit `414e14cd`, `sw.js` `orin-v101`). Rollback commit: `v100` (`ac2cd1ac`).
+- **New version:** `sw.js` bumped to **`orin-v102`**.
+- **Phase status:** **Phase 2 (Coding Agent Core) + Compact Sticky Top TTS Bar complete.** Phase 3 (Video & Media Pipeline) has **NOT** started.
+- **Owner decision preserved:** Same-ID key sync without sync password (`syncPlain()` / `syncSecrets()`) is **intentionally preserved untouched** with warning comment + `supabase-rls-check.sql`. Owner choice still pending: keep with strict RLS / local-only / AES-GCM passphrase.
 
-## Owner Decision Conflict — Same-ID Key Sync (PRESERVED, NOT REMOVED)
-- Per the owner's instruction, **same-ID key sync without a sync password is preserved** in `index.html` (`syncPlain()` / `syncSecrets()` / `syncPush()` / `syncApply()`), with an explicit warning comment and updated Settings/Privacy wording.
-- **Security risk:** `key_*`, `ghtoken`, and MCP connector tokens are stored in **plaintext** inside Supabase `public.chats` (`title = '__orin_settings__'`). Protection relies strictly on Supabase Auth, strict owner-only RLS, and keeping the user's account secure. Any DB leak, misconfigured RLS, or XSS exposes all synced tokens.
-- **Options for owner (no silent change made):**
-  1. Keep same-ID sync as-is (verify strict RLS with `supabase-rls-check.sql`).
-  2. Switch secrets to local-only on each device (no cloud sync of keys).
-  3. Add Web Crypto AES-GCM passphrase encryption before syncing secrets.
+## What Changed in Phase 2
 
-## Files Changed
-- `worker.js`
-  - **Prompt deduplication:** Shrunk `SERVER_SYSTEM` + runtime system prompt from `5,484` → `2,344` chars (**57% smaller**) while preserving language/script matching, accuracy, prompt-injection defense, privacy, E2B test rules, MCP format, and ZIP rules.
-  - **Native function calling (`tools` API):** Added `NATIVE_TOOLS` definitions for core Orin tools, `toGeminiTools()` (`functionDeclarations`) for Gemini, and `toOpenAITools()` (`tools` + `tool_choice: "auto"`) for OpenAI-compatible providers (`groq`, `cerebras`, `mistral`, `openrouter`, `zai`, `cohere`, `nvidia`). Streams accumulate OpenAI/Groq `delta.tool_calls` chunks and emit `{ tc: { name, args } }` (plus immediate `{ tc }` for Gemini `functionCall`). Automatically retries **without `tools`** on `400`/`422` (falling back seamlessly to ```` ```tool ```` text blocks).
-  - **Rolling summary support:** Added separate bounded `body.summary` (up to 2,000 chars) alongside separate `body.kb` (up to 12,000 chars) and `body.context` (up to 12,000 chars).
-  - **Observability metrics (no prompts/keys/IPs logged):** Added `METRICS` aggregate counters, one structured JSON log per chat (`{ ev, mode, ok, provider, model, status, fallbacks, latencyMs, nativeTools, toolCalls }`), SSE `{ meta: ... }`, and protected read-only `GET /api/metrics` (Origin/Sec-Fetch-Site checked).
-  - **Graceful free-tier errors:** Clear English errors for DuckDuckGo/Bing HTTP/CAPTCHA/timeout failures (with optional Tavily hint) and Edge TTS WebSocket failures (with Gemini/device voice hint).
-  - **All previous security fixes kept:** `/api/download` Origin/Sec-Fetch-Site (`403`) + rate limit (`20/min → 429`), SSRF `badHost()` (incl. CGNAT `100.64.0.0/10`, `198.18.0.0/15`, reserved ranges, trailing dots), explicit message field whitelist, separate `body.kb`.
-- `index.html`
-  - **Prompt deduplication:** Shrunk `SYSTEM` (`5,677` → `2,320` chars, **59% smaller**) and `plugins(q)` body (`7,826` → `1,738` chars, **78% smaller**) so rules live once and `plugins(q)` only emits dynamic active state.
-  - **Native tool-call client handling:** Updated `chunk()`, `send()`, and `runTool()` to consume `{ tc }` / Gemini `functionCall` / OpenAI `delta.tool_calls` while keeping ```` ```tool ```` parsing as fallback.
-  - **Rolling chat summarization:** Added `buildRollingSummary()` + `trimWithSummary()` + `chatSum` (persisted in `localStorage` and per-chat objects `{ id, title, hist, summary }`). Turns older than `SEND_TAIL` (20) / `MAX_HIST` (40) are rolled into a deduplicated 1,800-char summary and sent via `body.summary` instead of silently disappearing.
-  - **Client diagnostics:** Added metadata-only `orinMetrics` counters shown under **Settings → Usage & limits** (NO prompts, responses, or API keys stored).
-  - **Kept fixes & owner choice:** Kept `en.wikipedia.org` CSP, `zip_*` + `python` stripping in `TOOLNAMES`/`stripTool`, `free`/`server` 30-min lockout fix + retry `cool` clear, English UI (multilingual AI replies preserved). Restored owner's same-ID key sync with explicit risk comment & updated Settings/Privacy wording.
-- `sw.js` — Bumped cache version to `orin-v101`.
-- `wrangler.jsonc` — Clean English `USAGE` KV binding & optional rate-limit binding instructions (placeholders only).
-- `supabase-rls-check.sql` — **New file:** schema/RLS inspection queries + strict owner-only policy template for `public.chats`.
-- `REPORT.md` — Updated honestly.
+### 1. Compact Sticky Top TTS Bar (`index.html`)
+- `#ttsbar` is now strictly `position: sticky; top: 0; z-index: 25` below `<header>` so it stays pinned while scrolling.
+- Sleek single-line ~44px pill layout on mobile (360px+):
+  `[ ▶/❚❚ ]  [ −10 ]  [ ━━━●───── ]  [ +10 ]  [ 0:03 ]  [ ✕ ]`
+- Compact `32–34px` play circle (with subtle loading pulse while preparing audio), compact `−10`/`+10` skip pills, short current time `0:03` (full `0:03 / 0:12` in tooltip), giving the seek range slider generous width.
+- `.astatus` row is **hidden** during normal loading/playback/finished states and only expands on real errors (`ctl.err = true`).
+- Translated remaining TTS aria-labels (`Back 10 seconds`, `Forward 10 seconds`).
 
-## Commands Run & Verified Results
-1. `python3 apply_phase1.py` (includes `node --check` on all 3 inline `<script>` blocks in `index.html` + `node --input-type=module --check` on `worker.js` and `sw.js`) → **exit 0**:
-   - `SYSTEM prompt`: `5677 -> 2320 chars (59% smaller)`
-   - `plugins(q) body`: `7826 -> 1738 chars (78% smaller)`
-   - Syntax OK: `index.html script[0..2]`, `worker.js`, `sw.js`
-2. `node verify_phase1.mjs` → **14/14 checks PASSED (exit 0)**:
-   - Prompt size reduction (`worker.js` runtime system prompt: `2344` chars vs `5484` baseline = **57% smaller**)
-   - Gemini native tool calling (`functionDeclarations` sent → `{ tc }` emitted)
-   - Groq/OpenAI-compatible native tool calling (split `delta.tool_calls` chunks assembled → single `{ tc }`)
-   - Native tool `400` fallback (`attempts=[true,false]`, retried cleanly without `tools`)
-   - Multi-provider `429`/`500` fallback (`gemini:429 -> groq:500 -> groq:500 -> groq:500 -> zai:200`)
-   - Observability metrics & `GET /api/metrics` (evil Origin `403`, counters accurate, **ZERO** prompts/keys/IPs leaked in logs or response)
-   - Rolling chat summary (turn #1 fact preserved inside 605-char summary & forwarded by `worker.js`)
-   - Graceful DuckDuckGo CAPTCHA + Bing bot-check failure (`HTTP 502`, clear English + Tavily hint)
-   - Graceful Edge TTS WebSocket failure (`HTTP 502`, clear English + Gemini/device voice hint)
-   - Security regression: `/api/download` (`evil=403`, `same-origin=20 ok / 2 429`)
-   - Security regression: SSRF `badHost` (`0` upstream fetches for `127.0.0.1`, `127.1`, `100.64.0.1`, `198.18.0.1`, `127.0.0.1.`), message whitelist (`["role","content"]`), separate `body.kb` preserved
-   - CSP `connect-src` audit: all **19** external `fetch()` hosts allowed
-   - Frontend regressions: `stripTool()` strips fenced & bare `zip_read`/`zip_list`/`zip_download`, `free`/`server` lockout fix & retry `cool` clear intact, same-ID key sync preserved w/ warning, `supabase-rls-check.sql` present
-   - `python3 -m py_compile server.py` → exit 0
+### 2. Phase 2 Coding Agent Core (`worker.js` + `index.html`)
+All tools run securely inside the persistent E2B Linux workspace (`~/orin/workspace` + `~/orin/jobs`) via existing `/api/linux` (`op` dispatch) with strict path traversal guards (`safeRelPath`), POSIX single-quote escaping (`shQuote`), UTF-8 safe base64 file payloads, `safeJobId`, and `safeGitRef`:
+- **`fs_tree`** — Directory tree listing (skips `node_modules`, `.git`, `__pycache__`, `dist`).
+- **`fs_read`** — Line-numbered ranged file reader.
+- **`fs_write`** — UTF-8 safe file creation/overwrite inside workspace.
+- **`fs_patch`** — Exact surgical search/replace returning unified diff (fails with exit `3` if missing, exit `4` if ambiguous unless `all: true`).
+- **`fs_search`** — Repo search via `rg` (or `grep -rn` fallback), capped cleanly.
+- **`git_checkpoint`** — `init`, `status`, `log`, `diff`, `checkpoint` (commit restore point), and `rollback` (auto-saves previous state on a `backup-<ts>` branch before `git reset --hard`).
+- **`job_run`** — Async background command runner (`start` with **`keepAlive: true`** so sandbox is NOT paused while job runs, `status`, `logs`, `list`, `cancel`).
+- **`verify_run`** — Auto-detect or explicit verification (`auto`, `node`, `python`, `pytest`, `npm`, `shell`).
+- **`qa_browser`** — Headless Playwright check returning JSON `{ ok, title, consoleErrors, pageErrors, textPreview }` (or clean structured error with install hint if Playwright isn't installed).
+
+**Permission & Safety Gates (`index.html`):**
+- Read-only workspace tools (`fs_tree`, `fs_read`, `fs_search`, `git_checkpoint` `status`/`log`/`diff`, `job_run` `status`/`logs`/`list`) can be retried/allowed safely.
+- **All mutating/destructive tools** (`fs_write`, `fs_patch`, `git_checkpoint` `checkpoint`/`rollback`, `job_run` `start`/`cancel`, `verify_run`, `qa_browser`, `linux`) require `linuxOK` intent and **always** show a clear permission card (file path + patch diff preview, rollback backup warning, or exact command).
+- All 9 Phase 2 tools added to `NATIVE_TOOLS` (`worker.js`, total 26 native tool declarations) and `TOOLNAMES` (`index.html`) so `stripTool()` cleans both fenced and bare calls.
+- Runtime system prompt stayed lean (**`2,720` chars**, still **~50% smaller** than old v100 `5,484`-char baseline!).
+
+### 3. Packaging & Hygiene
+- `sw.js` bumped to `orin-v102`.
+- Excluded `__pycache__` from `orin-phase2.zip`.
+
+## Verification Performed (Real Execution + Regressions)
+- **Syntax checks (`apply_phase2.py`):** `index.html` script[0..2], `worker.js`, `sw.js` → **all exit 0**.
+- **Phase 2 Suite (`node verify_phase2.mjs`) → `10/10 PASSED (exit 0)`:**
+  - Security guards rejected all 7 malicious inputs (`../etc/passwd`, `/etc/passwd`, `a/../../b`, bad search path, `--exec=id` git ref, `a;rm -rf /` jobId, `javascript:` URL).
+  - **Real Linux execution** inside isolated temp `HOME`: `fs_write` (UTF-8 Hindi + JS), `fs_tree`, `fs_read` (line numbers), `fs_search` (`rg`/`grep`).
+  - **Real Linux execution**: `fs_patch` emitted unified diff; missing search → exit `3`; ambiguous search → exit `4`.
+  - **Real Linux execution**: `git_checkpoint` init → commit → modify → diff → rollback restored file & saved `backup-*` branch.
+  - **Real Linux execution**: `job_run` `start` (`keepAlive: true`) → `status` (`running`, live log tail) → `list` → `cancel` cleanly.
+  - **Real Linux execution**: `verify_run` passed valid JS and failed broken Python with non-zero exit.
+  - `qa_browser` returned clean JSON error for missing file.
+  - Compact sticky top TTS bar CSS (`position:sticky;top:0`), exact order `[play][-10][slider][+10][time][x]`, error-only `.astatus`, English labels.
+  - Regressions: runtime system prompt `2,720` chars (<`3,500`), `26` native tool declarations (`fs_read` emitted as `{ tc }`), `/api/metrics` zero-leak, `/api/download` (`evil=403`), SSRF `badHost` (`0` upstream fetches for `127.0.0.1`, `100.64.0.1`, `198.18.0.1`), CSP `connect-src` (`hi` + `en` Wikipedia), `stripTool()` strips `fs_patch` + `zip_read`, same-ID key sync preserved, `free`/`server` lockout fix intact, `sw.js` `orin-v102`, `server.py` `py_compile` exit 0.
 
 ## NOT Tested (Honest List)
-- Live Cloudflare Worker deployment with real provider API keys (`GEMINI_API_KEY`, `GROQ_API_KEY`, etc.) and real native tool-call responses from live models.
-- Real `USAGE` KV binding & persistence across Worker isolates.
-- Real Supabase auth/login, same-ID sync roundtrip, and RLS enforcement on `public.chats`.
-- Live GitHub OAuth flow, real E2B Linux execution, real Kaggle GPU MCP jobs, real Slack/Notion webhooks.
-- Live browser rendering of `orin-phase1.zip`, real microphone recording/45s chunking, Edge TTS live WebSocket, offline Piper TTS, and mobile PWA install/offline mode.
-- Remaining minor Hinglish notices inside deeper helper functions (`runStep`, `attach`, `zip`, `mic`/`stt`, Kaggle cards) and `server.py` (can be cleaned in a quick follow-up or with Phase 2).
+- Live Cloudflare Worker deployment with real provider keys & real `USAGE` KV binding.
+- Real E2B cloud sandbox HTTP/ConnectRPC protocol (`sandbox.e2b.app/process.Process/Start`) with a real `e2b_...` API key — workspace shell scripts were executed directly on local Linux, NOT over live E2B network.
+- Live Playwright execution inside E2B (Playwright may need one-time install via `job_run`).
+- Live phone cache clear + live TTS playback/seek bar visual test on a physical Android phone.
+- Supabase RLS SQL Section 1 & real two-phone sync roundtrip.
+- Phase 3 (Video/Media Pipeline: Blender/FFmpeg/R2/Vision QA) — NOT started.
 
-## Exact Owner Actions Before Starting Phase 2
-1. **Cloudflare Dashboard:**
-   - Create KV namespace `orin-usage` and bind it to your Worker as `USAGE` (or uncomment the binding in `wrangler.jsonc` with your namespace ID).
-   - Ensure real API keys are set ONLY in **Worker → Settings → Variables and Secrets** (never in code or chat).
-   - After deploying, check Worker Logs to confirm structured `{ ev: "chat", ... }` JSON appears with zero prompts/keys.
-2. **Supabase Dashboard (`btokxysmxvjsibprfjyi`):**
-   - Run **Section 1** of `supabase-rls-check.sql` in the SQL Editor to inspect `public.chats` columns and current RLS policies.
-   - Verify/enable strict owner-only RLS policies (**Section 2** template, adjusted to your exact owner column name).
-   - Confirm whether the publishable/anon key in `index.html` matches project `btokxysmxvjsibprfjyi` (Dashboard → Settings → API Keys).
-   - Decide explicitly on **same-ID key sync**: keep as-is (with verified strict RLS), switch to local-only, or upgrade to AES-GCM passphrase encryption.
-3. **Your Device (Live Smoke Test):**
-   - Open the deployed site, test 1 short chat, 1 coding chat (check `Usage & limits` diagnostics), 1 tool call (weather/wiki/search), retry after error, and sign-in/cloud sync if enabled.
-   - Report any errors back before starting **Phase 2** (Persistent Workspace, diff edits, Git checkpoints, Async Command Runner, Browser QA).
+## Exact Owner Actions Next
+1. **Before pushing:** Have Muse AI diff `orin-phase2.zip` against live `v101` (`414e14cd`), run its own review/tests, and push (bump live to `orin-v102`).
+2. **On your phone:** Clear site data/cache for Orin so the old cached Hinglish UI (`Auto (behtar)`, bulky inline `Jawab ki awaaz`) is replaced by `orin-v102`, then test the new sticky top TTS pill (`−10`/`+10`/seek).
+3. **Supabase Dashboard (`btokxysmxvjsibprfjyi`):** Run **Section 1** of `supabase-rls-check.sql` and confirm your final choice for **same-ID key sync** (`keep w/ strict RLS` / `local-only` / `AES-GCM passphrase`).
+4. **Cloudflare Dashboard:** Confirm `USAGE` KV binding is active and check Worker Logs once after deploy.
+5. **For Phase 2 live test:** Add your free E2B API key under `General → Manage API keys → E2B Linux` (never paste keys in chat), then test `"start: create a hello.js file in workspace, patch it, checkpoint it, and run verify_run"`.
