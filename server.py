@@ -121,8 +121,8 @@ def chat(messages):
     providers = configured_providers()
     if not providers:
         return None, None, (
-            "Abhi koi API key nahi lagi hai. Server par .env file mein kam se kam "
-            "ek free API key daalni hogi (README dekho). / No API key configured yet."
+            "No API key configured yet. Add at least one free API key in the server .env file (see README). "
+            ""
         )
     errors = []
     for provider in providers:
@@ -185,7 +185,7 @@ class Handler(BaseHTTPRequestHandler):
             if isinstance(m, dict) and m.get("role") in ("user", "assistant") and m.get("content"):
                 clean.append({"role": m["role"], "content": str(m["content"])[:8000]})
         if not clean:
-            self.send_json({"error": "Pehle kuch likho, phir bhejo."}, 400)
+            self.send_json({"error": "Write something first, then send."}, 400)
             return
         reply, provider, error = chat(clean)
         if error:
@@ -196,6 +196,6 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8080"))
-    print(f"Personal AI website chal raha hai: http://0.0.0.0:{port}")
-    print("Configured providers:", [p["label"] for p in configured_providers()] or "KOI NAHI (.env mein key daalo)")
+    print(f"Personal AI website running: http://0.0.0.0:{port}")
+    print("Configured providers:", [p["label"] for p in configured_providers()] or "NONE (add a key in .env)")
     ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
