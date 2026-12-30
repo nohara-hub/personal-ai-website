@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; worker-src 'self' blob:; img-src 'self' blob: data: https://www.google.com https://*.gstatic.com; media-src 'self' blob:; frame-src 'self' blob: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://cdn.jsdelivr.net blob: 'wasm-unsafe-eval'; connect-src 'self' blob: https://geocoding-api.open-meteo.com https://api.open-meteo.com https://hi.wikipedia.org https://raw.githubusercontent.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://personal-ai-website.godanimeindian.workers.dev https://api.z.ai https://api.siliconflow.com https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.mistral.ai https://api.cerebras.ai https://router.huggingface.co https://btokxysmxvjsibprfjyi.supabase.co https://api.github.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; worker-src 'self' blob:; img-src 'self' blob: data: https://www.google.com https://*.gstatic.com; media-src 'self' blob:; frame-src 'self' blob: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://cdn.jsdelivr.net blob: 'wasm-unsafe-eval'; connect-src 'self' blob: https://geocoding-api.open-meteo.com https://api.open-meteo.com https://hi.wikipedia.org https://raw.githubusercontent.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://personal-ai-website.godanimeindian.workers.dev https://api.z.ai https://api.siliconflow.com https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.mistral.ai https://api.cerebras.ai https://api.kilo.ai https://integrate.api.nvidia.com https://router.huggingface.co https://btokxysmxvjsibprfjyi.supabase.co https://api.github.com">
 <script type="importmap">{"imports":{"onnxruntime-web/wasm":"https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/esm/ort.wasm.min.js"}}</script>
 <script>{const h=new URLSearchParams(location.hash.slice(1));
 if(h.get("ghtoken")){const tk=h.get("ghtoken");history.replaceState(null,"",location.pathname+location.search); // token URL se turant saaf
@@ -183,6 +183,8 @@ const P = {
  openrouter:{n:"OpenRouter",u:"https://openrouter.ai/api/v1/chat/completions",k:"https://openrouter.ai/keys",m:["openrouter/free"],x:{reasoning:{enabled:true}}},
  cerebras:{n:"Cerebras",u:"https://api.cerebras.ai/v1/chat/completions",k:"https://cloud.cerebras.ai",m:["qwen-3.8-27b","gpt-oss-120b"],x:R},
  zai:{n:"GLM Z.ai",u:"https://api.z.ai/api/paas/v4/chat/completions",k:"https://z.ai/manage-apikey/apikey-list",m:["glm-4.7-flash","glm-4.5-flash"],x:{thinking:{type:"enabled"}}},
+ kilo:{n:"Kilo (free)",u:"https://api.kilo.ai/api/gateway/chat/completions",k:"",m:["kilo-auto/free","nvidia/nemotron-3.5-super-vl:free"]},
+ nvidia:{n:"NVIDIA",u:"https://integrate.api.nvidia.com/v1/chat/completions",k:"https://build.nvidia.com",m:["nvidia/nemotron-3.5-lightning-30b-a3b"]},
  siliconflow:{n:"SiliconFlow",u:"https://api.siliconflow.com/v1/chat/completions",k:"https://cloud.siliconflow.com/account/ak",m:["Qwen/Qwen3-8B"],x:{enable_thinking:true}},
  cloudflare:{n:"Cloudflare AI",u:"",k:"",m:["@cf/meta/llama-3.1-8b-instruct-fast"]},
  hf:{n:"HuggingFace",u:"https://router.huggingface.co/v1/chat/completions",k:"https://huggingface.co/settings/tokens",m:["openai/gpt-oss-120b"]}
@@ -997,7 +999,7 @@ async function send(toolQ,note){
  if(sentFile?.zipData){const zd=sentFile.zipData;zd.saveKey=cur.length===36?cur:"last";zipMem.set(zd.saveKey,zd);zipMem.set("last",zd);window.__zipInfo={name:zd.name,count:zd.count};if(zd.bg?.running)notice("ZIP bhej di. Poori files peeche save ho rahi hain ("+zd.bg.pct+"%), AI ko file chahiye hogi to turant nikaal lega",6000);else zipSave(zd.saveKey,zd)}
  if(sentFile){pendingFile=null;hideAttachCard();$("file").value="";$("box").placeholder="Yahan likho…"}
  const first=$("pick").value,manual=get("pickModel");
- const SERVER=["gemini","groq","zai","openrouter","mistral","cerebras","cloudflare"];
+ const SERVER=["gemini","groq","zai","kilo","nvidia","openrouter","mistral","cerebras","cloudflare"];
  let tries,error="";
  if(manual){const[id,model]=manual.split("|");tries=goodKey(id)?[[id,model],...(SERVER.includes(id)?[["server",id,model]]:[])]:[["server",id,model]]}
  else if(first==="auto"){tries=[...Object.keys(P).filter(i=>goodKey(i)).flatMap(i=>P[i].m.map(m=>[i,m]))];const cu=JSON.parse(get("customAI","{}"));if(get("key_custom")&&cu.u&&cu.m)tries.push(["custom",cu.m]);tries.push(["free"])}
@@ -1013,8 +1015,8 @@ async function send(toolQ,note){
  for(const[id,model,model2]of tries){
   if(dead.has(id)||dead.has(ck(id,model)))continue;
   try{
-   const r=(id==="free"||id==="server")?await fetch(API,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:msgs,web:$("plugweb").checked,mode:srvMode,context:light?"":srvCtx,instruction:$("custom").value.trim(),...(id==="server"&&{provider:model,...(model2&&{model:model2})})})}):await direct(id,model,msgs,ctl.signal);
-   if(!r.ok){const d=await r.json().catch(()=>({}));error=(id==="free"&&d.error)||(id==="free"?"Free":id==="server"?(P[model]?.n||"Server"):id==="custom"?(JSON.parse(get("customAI","{}")).n||"Apna AI"):P[id].n)+": "+why(r.status);
+   const r=(id==="free"||id==="server")?await fetch(API,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:msgs,web:$("plugweb").checked,mode:srvMode,context:light?"":srvCtx,instruction:$("custom").value.trim(),...(id==="server"&&{provider:model,...(model2&&{model:model2})}),...(((id==="server"&&model==="nvidia")||(id==="free"&&first==="auto"&&!manual))&&goodKey("nvidia")&&{userKey:get("key_nvidia")})})}):await direct(id,model,msgs,ctl.signal);
+   if(!r.ok){const d=await r.json().catch(()=>({}));error=(((id==="free"||id==="server")&&d.error))||(id==="free"?"Free":id==="server"?(P[model]?.n||"Server"):id==="custom"?(JSON.parse(get("customAI","{}")).n||"Apna AI"):P[id].n)+": "+why(r.status);
     if([401,402,403,429].includes(r.status)){const who=r.status===429?ck(id,model):(id==="server"?model:id);dead.add(who);if(first==="auto"&&!manual){cool[who]=Date.now()+(r.status===429?600000:1800000);coolSave()}}
     continue}
    label=(first==="auto"?"Auto · ":"")+(id==="free"?"Free":id==="server"?(P[model]?.n||"Free"):(id==="custom"?(JSON.parse(get("customAI","{}")).n||"Apna AI"):P[id].n)+" · "+model);
@@ -1157,12 +1159,14 @@ for(const[id,p]of Object.entries(P)){
  const s=el("section","");s.innerHTML=`<b>${p.n}</b> <small></small><a href="${p.k}" target="_blank" rel="noopener">Key yahan se lao</a><input type="password" placeholder="Key chipkao, apne aap save ho jayegi" autocomplete="off"><button>Key hatao</button>`
   +(id==="mistral"?`<p class="note">Note: Mistral abhi nahi chalega — ye paisa (paid plan) maangta hai, server par iski free key nahi hai. Apni paid key ho to yahan lagao, warna Auto ya Free use karo.</p>`
    :id==="cerebras"?`<p class="note">Note: Cerebras abhi nahi chalega — server par iski key nahi hai. Apni key yahan lagao to chal sakta hai, warna Auto ya Free use karo.</p>`
-   :id==="hf"?`<p class="note">Note: HuggingFace ki free limit chhoti hai, jaldi khatm ho sakti hai.</p>`:"");
+   :id==="hf"?`<p class="note">Note: HuggingFace ki free limit chhoti hai, jaldi khatm ho sakti hai.</p>`
+   :id==="nvidia"?`<p class="note">Note: NVIDIA ke liye apni free key yahan lagao (upar wale link build.nvidia.com se milegi). Key na ho to NVIDIA nahi chalega — tab Auto ya Kilo (free) use karo.</p>`
+   :id==="kilo"?`<p class="note">Note: Kilo bilkul free hai, key nahi chahiye. Upar Kilo (free) chuno ya Auto mein bhi ye chalega.</p>`:"");
  const i=s.querySelector("input"),st=s.querySelector("small"),rm=s.querySelector("button"),
-  show=()=>{st.textContent=id==="cloudflare"?"Free hai, key nahi chahiye":get("key_"+id)?"Key lagi hai ✓":"Key nahi lagi";rm.hidden=id==="cloudflare"||!get("key_"+id)};
- if(id==="cloudflare"){i.hidden=true;s.querySelector("a").hidden=true}
+  show=()=>{st.textContent=(id==="cloudflare"||id==="kilo")?"Free hai, key nahi chahiye":get("key_"+id)?"Key lagi hai ✓":"Key nahi lagi";rm.hidden=id==="cloudflare"||id==="kilo"||!get("key_"+id)};
+ if(id==="cloudflare"||id==="kilo"){i.hidden=true;s.querySelector("a").hidden=true}
  i.oninput=()=>{if(i.value.trim()){put("key_"+id,i.value.trim());$("pick").value=id;put("pick",id);put("pickModel","");if(window.modelUI)modelUI();show()}};
- s.querySelector("button").onclick=()=>{i.value="";put("key_"+id,"");i.hidden=false;i.disabled=false;show();i.focus()};if(id!=="cloudflare")(window.__keyShow??=[]).push(()=>{i.hidden=false;i.disabled=false;show()});show();$("set").append(s);
+ s.querySelector("button").onclick=()=>{i.value="";put("key_"+id,"");i.hidden=false;i.disabled=false;show();i.focus()};if(id!=="cloudflare"&&id!=="kilo")(window.__keyShow??=[]).push(()=>{i.hidden=false;i.disabled=false;show()});show();$("set").append(s);
 }
 {const s=el("section","");s.innerHTML=`<b>Apna AI jodo (custom)</b> <small></small><input placeholder="AI ka naam, jaise My AI"><input placeholder="API URL, jaise https://.../v1/chat/completions"><input placeholder="Model ka naam, exact likho"><input type="password" placeholder="Key chipkao, apne aap save ho jayegi" autocomplete="off"><button>Apna AI hatao</button><p class="note">Sirf key se nahi chalta: sahi API URL aur exact model naam bhi chahiye. Upar wale box mein ye AI chunoge to sahi mein yehi AI baat karega, koi fake nahi.</p>`;
  const ins=s.querySelectorAll("input"),st=s.querySelector("small"),cu=JSON.parse(get("customAI","{}"));
@@ -1824,13 +1828,13 @@ const scanReview=()=>document.querySelectorAll("#chat .ai .acts:not([data-r])").
    const manual=get("pickModel"),first=$("pick").value;let r;
    if(manual){const[id,model]=manual.split("|");
     r=goodKey(id)?await direct(id,model,msgs,ctl.signal)
-     :await fetch(API,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:msgs,provider:id,model,purpose:"review"})});}
+     :await fetch(API,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:msgs,provider:id,model,purpose:"review",...(id==="nvidia"&&goodKey("nvidia")&&{userKey:get("key_nvidia")})})});}
    else if(first==="custom"){const cu=JSON.parse(get("customAI","{}"));
     if(!get("key_custom")||!cu.u||!cu.m)throw Error("Apne AI ke liye naam, API URL, model aur key, chaaron chahiye.");
     r=await direct("custom",cu.m,msgs,ctl.signal);}
    else if(first!=="auto"&&first!=="free"&&P[first]){
     r=goodKey(first)?await direct(first,P[first].m[0],msgs,ctl.signal)
-     :await fetch(API,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:msgs,provider:first,purpose:"review"})});}
+     :await fetch(API,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:msgs,provider:first,purpose:"review",...(first==="nvidia"&&goodKey("nvidia")&&{userKey:get("key_nvidia")})})});}
    else r=await fetch(API,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:msgs,purpose:"review"})});
    if(!r.ok){const d=await r.json().catch(()=>({}));throw Error(why(r.status))}
    await stream(r,j=>{const c="t"in j||"a"in j?j:chunk(j);t+=c.a||"";if(j.e)throw Error(j.e)});

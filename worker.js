@@ -32,6 +32,8 @@ const PROVIDERS = [
   ["gemini", "GEMINI_API_KEY", "", ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite", "gemini-3.8-flash", "gemini-flash-latest", "gemini-2.5-flash"]],
   ["groq", "GROQ_API_KEY", "https://api.groq.com/openai/v1", ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"]],
   ["zai", "ZAI_API_KEY", "https://api.z.ai/api/paas/v4", ["glm-4.7-flash", "glm-4.5-flash"]],
+  ["kilo", "", "https://api.kilo.ai/api/gateway", ["kilo-auto/free", "nvidia/nemotron-3.5-super-vl:free"]], // bina key free
+  ["nvidia", "NVIDIA_API_KEY", "https://integrate.api.nvidia.com/v1", ["nvidia/nemotron-3.5-lightning-30b-a3b"]],
   ["mistral", "MISTRAL_API_KEY", "https://api.mistral.ai/v1", ["mistral-small-latest"]],
   ["openrouter", "OPENROUTER_API_KEY", "https://openrouter.ai/api/v1", ["openrouter/free"]],
   ["cerebras", "CEREBRAS_API_KEY", "https://api.cerebras.ai/v1", ["qwen-3.8-27b", "gpt-oss-120b"]],
@@ -87,7 +89,7 @@ function requestRaw(id, base, key, model, messages, think, signal, web) {
   });
   const extra = !think ? {} : model.startsWith("qwen/") ? { reasoning_format: "parsed", reasoning_effort: "medium" } : {};
   return fetch(base + "/chat/completions", {
-    method: "POST", signal, headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
+    method: "POST", signal, headers: { "Content-Type": "application/json", ...(key ? { Authorization: "Bearer " + key } : {}) },
     body: JSON.stringify({ model, messages: messages.map(m => ({ role: m.role, content: m.content + (m.file ? " [The model cannot see the photo/file; tell the user]" : "") })), stream: true, ...extra }),
   });
 }
@@ -268,9 +270,9 @@ export default {
     }
     const raw = await req.text();
     if (raw.length > 7000000) return fail("This chat is too long. Start a new chat.", 413);
-    let messages, web=false, only="", onlyModel="";
+    let messages, web=false, only="", onlyModel="", userKey="";
     try {
-      const body=JSON.parse(raw); web=!!body.web; only=body.provider||""; onlyModel=body.model||"";
+      const body=JSON.parse(raw); web=!!body.web; only=body.provider||""; onlyModel=body.model||""; userKey=String(body.userKey||"").trim().slice(0,300);
       // Client ka system prompt bilkul nahi maana jaata: sirf user/assistant baatein lo, system server khud lagata hai.
       messages = body.messages
         .filter(m => ["user", "assistant"].includes(m.role) && typeof m.content === "string")
@@ -286,7 +288,8 @@ export default {
     for (let pass = 0; pass < 2; pass++) {
      let skippedCool = false;
      for (const [id, keyName, base, models] of (only ? PROVIDERS.filter(x => x[0] === only) : PROVIDERS)) {
-      if (!env[keyName]) { if (only) last = id + " server par key nahi lagi"; continue; }
+      const key = keyName ? (env[keyName] || (id === "nvidia" ? userKey : "")) : ""; // kilo: keyName khali = bina key free
+      if (keyName && !key) { if (only) last = id + " server par key nahi lagi"; continue; }
       if (!only && pass === 0 && cool.get(id) > Date.now()) { last = id + " limit (skip)"; skippedCool = true; continue; }
       // Manual chuna model wahi chalega; list mein na ho tab bhi wahi, chup-chaap doosra nahi
       for (const model of (onlyModel ? [onlyModel] : models)) {
@@ -295,8 +298,8 @@ export default {
         let r;
         try {
           if (id === "cloudflare") r = { ok: true, body: await env.AI.run(model, { messages: messages.map(m => ({ role: m.role, content: m.content })), stream: true }) };
-          else { r = await request(id, base, env[keyName], model, messages, true, web);
-          if (r.status === 400) r = await request(id, base, env[keyName], model, messages, false, web); }
+          else { r = await request(id, base, key, model, messages, true, web);
+          if (r.status === 400) r = await request(id, base, key, model, messages, false, web); }
         } catch { last = id + " network/timeout"; if (!only) setCool(coolM, "coolM:", mk, Date.now() + 300000); continue; }
         if (!r.ok) { last = id + " " + r.status;
           if ([401, 402, 403, 429].includes(r.status)) { if (!only) setCool(cool, "cool:", id, Date.now() + (r.status === 429 ? 600000 : 1800000)); break; }
@@ -338,6 +341,7 @@ export default {
      }
      if (!skippedCool || only) break; // sab cooldown par the to ek baar bina cooldown try karo
     }
+    if (only === "nvidia" && !env.NVIDIA_API_KEY && !userKey) return fail("NVIDIA ke liye key chahiye. Settings > API key jodo mein apni free NVIDIA key lagao (build.nvidia.com se milegi), phir NVIDIA chuno. Tab tak Auto ya Kilo (free) use karo.", 502);
     return fail("Jawab nahi aaya (" + last + "). Doosra model chuno ya kuch der baad try karo.", 502);
   },
 };
