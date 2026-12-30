@@ -46,7 +46,7 @@ details{margin-bottom:12px;color:var(--d);font-size:15px}details summary{cursor:
 .steps{list-style:none;margin:8px 0 0;padding:0 0 0 18px;border-left:1px solid var(--l)}
 .steps li{position:relative;padding:0 0 14px 6px;color:var(--t)}
 .steps li::before{content:"";position:absolute;left:-23px;top:7px;width:9px;height:9px;border-radius:50%;background:var(--l)}
-.soch{margin:0 0 6px;color:var(--d);font-size:14px}
+.soch{margin:0 0 6px;color:var(--d);font-size:14px}#chat{overflow-anchor:none}.soch summary,.runsum summary{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:28px;line-height:28px;padding:0}.soch .steps{max-height:38vh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}.runsum ol{max-height:38vh;overflow-y:auto;overscroll-behavior:contain}
 .run{margin:0 0 14px;font-size:14px;color:var(--d)}.run .plan{color:var(--t);font-size:15px;margin:2px 0 6px}
 .run ol,.runsum ol{list-style:none;margin:4px 0 0;padding:0 0 0 12px;border-left:2px solid var(--l)}.run li,.runsum li{display:flex;gap:8px;padding:3px 0}
 .run li b,.runsum li b{font-weight:400;flex:1;min-width:0;overflow-wrap:anywhere}.run li time,.runsum li time{flex:none;font-variant-numeric:tabular-nums}
@@ -527,7 +527,11 @@ const runRows=items=>"<ol>"+items.map(i=>`<li class="${i.st}"><time>${clock(i.at
 function runSum(r){const f=new Set(r.items.map(i=>i.file).filter(Boolean)).size,k=r.items.filter(i=>!i.file&&!i.note).length;
  const d=el("details","runsum");d.innerHTML=`<summary>${[f&&f+" file padhi",k&&k+" kaam chalaye",clock(r.sec)+" laga"].filter(Boolean).join(", ")}</summary>`+(r.plan?`<div>${esc(r.plan)}</div>`:"")+runRows(r.items);return d}
 function runPaint(){if(!run?.el||run.done)return;
- run.el.innerHTML=(run.soch?`<div>${esc(run.soch)}</div>`:"")+(run.plan?`<div class="plan">${esc(run.plan)}</div>`:"")+runRows(run.items)+`<div>Kaam chal raha hai, ${clock(secs(run.t0))}</div>`}
+ const sig=run.soch+"|"+run.plan+"|"+run.items.map(i=>i.txt+i.st+(i.dur??"")).join("|");
+ if(run._sig===sig){const c=run.el.querySelector(".runclock");if(c)c.textContent="Kaam chal raha hai, "+clock(secs(run.t0));
+  run.el.querySelectorAll("li.on time:last-child").forEach((e,i)=>{const it=run.items.filter(x=>x.st==="on")[i];if(it)e.textContent=secs(it.t0)+"s"});return}
+ run._sig=sig;
+ run.el.innerHTML=(run.soch?`<div>${esc(run.soch)}</div>`:"")+(run.plan?`<div class="plan">${esc(run.plan)}</div>`:"")+runRows(run.items)+`<div class="runclock">Kaam chal raha hai, ${clock(secs(run.t0))}</div>`}
 function runReset(){clearInterval(runTimer);run=null}
 // tool shuru hone par: jawab wale dabbe ki chhoti baat panel mein le lo, phir nayi line jodo
 function runStep(txt,file,box,said,think){
@@ -558,14 +562,17 @@ function paint(box,t,a,done){a=stripTool(a);t=stripTool(t);
  if(!done&&box._shown&&a.length<box._shown.length)a=box._shown; // streaming beech me kate nahi, dobara shuru na ho
  if(a)box._shown=a;
  a=a.replace(/<(think|thought)>([\s\S]*?)(<\/\1>|$)/g,(_,x,s)=>{t+=s;return""});
- const open=box.querySelector("details.soch")?.open??false,lines=sochLines(t);
- const think=lines.length?`<details class="soch"${open?" open":""}><summary>${done?"Socha":"Soch: "+esc(short(lines[lines.length-1],60))}</summary><ul class="steps">${lines.slice(-8).map(x=>`<li>${esc(x)}</li>`).join("")}</ul></details>`:"";
+ const prev=box.querySelector("details.soch"),open=prev?.open??false,lines=sochLines(t);
+ const stepsTop=prev?.querySelector(".steps")?.scrollTop||0;
+ const think=lines.length?`<details class="soch"${open?" open":""}><summary>${done||open?"Socha":"Soch: "+esc(short(lines[lines.length-1],60))}</summary><ul class="steps">${lines.slice(-8).map(x=>`<li>${esc(x)}</li>`).join("")}</ul></details>`:"";
  box.innerHTML=think+(a?md(a):done?"":'<span class="dots"><i></i><i></i><i></i></span>');
+ if(open){const st=box.querySelector(".steps");if(st)st.scrollTop=stepsTop}
  if(done&&!parseTool(a)){box.querySelectorAll("pre").forEach(p=>{const head=p.closest(".codewrap")?.querySelector(".codehead");if(head)head.append(copyBtn(p.textContent,"copy iconbtn"));const pv=previewBtn(p.textContent);if(pv)(p.closest(".codewrap")||p).after(pv)});const acts=el("div","acts");acts.append(speakBtn(a),copyBtn(a),...rateBtns(a));box.append(acts)}
  return a;
 }
 let stick=true; // user bottom ke paas hai to jawab ke saath scroll; upar padh raha ho to nahi kheenchna
 $("chat").addEventListener("scroll",()=>{const c=$("chat");stick=c.scrollHeight-c.scrollTop-c.clientHeight<160});
+$("chat").addEventListener("toggle",e=>{if(e.target.matches?.("details.soch,details.runsum"))stick=false},true);
 const bottom=()=>{stick=true;$("chat").scrollTop=1e9};
 function draw(){
  const c=$("chat");c.textContent="";
