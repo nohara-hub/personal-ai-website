@@ -70,6 +70,12 @@ footer{padding:8px 12px 10px}
 #attachcard .thumb{width:56px;height:56px;flex:none;border-radius:10px;object-fit:cover;background:var(--s)}
 #attachcard video.thumb{object-fit:cover}
 .chatimg,.chatvid{max-width:100%;border-radius:12px;display:block;margin:6px 0}
+.aplayer{border:1px solid var(--l);border-radius:14px;background:var(--bg);padding:10px 12px;margin:6px 0}
+.aplayer .arow{display:flex;align-items:center;gap:8px}
+.aplayer button{border:1px solid var(--l);border-radius:999px;padding:6px 14px;background:var(--s);color:var(--t);font-size:15px;font-weight:700;min-height:44px;min-width:52px}
+.aplayer .aplay{background:var(--a);color:var(--on);border-color:var(--a);min-width:64px}
+.aplayer .atime{margin-left:auto;color:var(--d);font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.aplayer input[type=range]{width:100%;height:36px;margin:2px 0 0;accent-color:var(--a);cursor:pointer}
 #attachcard .fic{width:56px;height:56px;flex:none;border-radius:10px;background:var(--s);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--d);gap:2px}
 #attachcard .fic svg{width:22px;height:22px}
 #attachcard .meta{flex:1;min-width:0}
@@ -296,9 +302,33 @@ function dlHtml(txt,u){
  const clean=u.replace(/[.,;!?]+$/,""),tail=u.slice(clean.length);u=clean;
  let host="";try{host=new URL(u.replace(/&amp;/g,"&")).hostname}catch{}
  if(/\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(u))return '<video class="chatvid" controls playsinline preload="metadata" src="'+u+'"></video><span class="acts"><a class="act dl" href="'+dlUrl(u)+'" download>Video download karo</a></span>'+tail;
+ if(/\.(mp3|wav|m4a|ogg|aac|flac)(\?|#|$)/i.test(u))return audioPlayerHtml(u)+'<span class="acts"><a class="act dl" href="'+dlUrl(u)+'" download>Awaaz download karo</a></span>'+tail;
  if(/\.(pdf|zip|mp3|wav|m4a|ogg|aac|flac|png|jpe?g|gif|webp|txt|md|csv|docx?|xlsx?|pptx?)(\?|#|$)/i.test(u))return '<a href="'+u+'" target="_blank" rel="noopener">'+txt+'</a> <span class="acts"><a class="act dl" href="'+dlUrl(u)+'" download>File download karo</a></span>'+tail;
  if(DLHOST.test(host))return '<a href="'+u+'" target="_blank" rel="noopener">'+txt+'</a> <small>(ye band site hai, yahan se seedha download nahi hota; link kholkar wahi dekho)</small>'+tail;
  return '<a href="'+u+'" target="_blank" rel="noopener">'+txt+'</a>'+tail}
+// Awaaz player: upar dikhe, line chale, haath se aage-peeche (seek), 10 second aage/peeche, band/chalu
+const apTime=s=>{s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
+const audioPlayerHtml=src=>'<div class="aplayer"><audio preload="metadata" src="'+src+'"></audio>'
+ +'<div class="arow"><button type="button" data-ap="play" aria-label="Awaaz chalao ya roko">▶ Chalao</button>'
+ +'<button type="button" data-ap="back" aria-label="10 second peeche">−10</button>'
+ +'<button type="button" data-ap="fwd" aria-label="10 second aage">+10</button>'
+ +'<span class="atime">0:00 / 0:00</span></div>'
+ +'<input type="range" min="0" max="1000" value="0" step="1" aria-label="Awaaz aage peeche karo"></div>';
+function apSync(au){const box=au.closest(".aplayer");if(!box)return;
+ const r=box.querySelector("input[type=range]"),t=box.querySelector(".atime"),b=box.querySelector('[data-ap="play"]');
+ if(document.activeElement!==r&&au.duration)r.value=Math.round(au.currentTime/au.duration*1000);
+ t.textContent=apTime(au.currentTime)+" / "+apTime(au.duration);
+ b.textContent=au.paused?"▶ Chalao":"❚❚ Roko"}
+document.addEventListener("click",e=>{const b=e.target.closest?.("[data-ap]");if(!b)return;
+ const au=b.closest(".aplayer")?.querySelector("audio");if(!au)return;
+ if(b.dataset.ap==="play"){if(au.paused){document.querySelectorAll(".aplayer audio").forEach(x=>{if(x!==au)x.pause()});au.play().catch(()=>{})}else au.pause()}
+ else if(b.dataset.ap==="back")au.currentTime=Math.max(0,au.currentTime-10);
+ else if(b.dataset.ap==="fwd")au.currentTime=Math.min(au.duration||au.currentTime+10,au.currentTime+10);
+ apSync(au)});
+document.addEventListener("input",e=>{const r=e.target.closest?.(".aplayer input[type=range]");if(!r)return;
+ const au=r.closest(".aplayer").querySelector("audio");if(au.duration){au.currentTime=r.value/1000*au.duration;apSync(au)}});
+for(const ev of["timeupdate","loadedmetadata","durationchange","play","pause","ended"])
+ document.addEventListener(ev,e=>{if(e.target?.closest?.(".aplayer"))apSync(e.target)},true);
 // block parser: heading/table/blockquote/list (nested bhi)/paragraph. Input pehle esc() se guzra hai.
 function mdBlock(t){
  const L=t.split("\n"),out=[];let i=0;
@@ -772,11 +802,12 @@ function kgMediaEl(j,f){
  if(/^https:/.test(f.url)&&["mp4","webm","mov","m4v"].includes(ext)){
   const v=document.createElement("video");v.className="chatvid";v.controls=true;v.playsInline=true;v.preload="metadata";v.src=f.url;v.onerror=purana;wrap.append(v)}
  else if(/^https:/.test(f.url)&&["png","jpg","jpeg","gif","webp"].includes(ext)){
-  const im=document.createElement("img");im.className="chatimg";im.loading="lazy";im.alt=f.name;im.src=f.url;im.onerror=purana;wrap.append(im)}
+  const im=document.createElement("img");im.className="chatimg";im.loading="lazy";im.alt=f.name;im.src=kgDlUrl(f);im.onerror=purana;wrap.append(im)}
  else if(/^https:/.test(f.url)&&["mp3","wav","m4a","ogg","aac","flac"].includes(ext)){
-  const au=document.createElement("audio");au.controls=true;au.preload="metadata";au.src=f.url;au.style.cssText="width:100%;margin:6px 0";au.onerror=purana;wrap.append(au)}
+  const holder=el("div","");holder.innerHTML=audioPlayerHtml(esc(f.url));
+  holder.querySelector("audio").onerror=purana;wrap.prepend(holder)}
  if(/^https:/.test(f.url)){const row=el("div","kbtns");
-  const a=el("a","kopen",["mp4","webm","mov","m4v"].includes(ext)?"Video download karo":["png","jpg","jpeg","gif","webp"].includes(ext)?"Photo download karo":"File download karo");
+  const a=el("a","kopen",["mp4","webm","mov","m4v"].includes(ext)?"Video download karo":["png","jpg","jpeg","gif","webp"].includes(ext)?"Photo download karo":["mp3","wav","m4a","ogg","aac","flac"].includes(ext)?"Awaaz download karo":"File download karo");
   a.href=kgDlUrl(f);a.download=f.name;row.append(a);wrap.append(row)}
  return wrap}
 function kgCardEl(j){
