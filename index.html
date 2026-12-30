@@ -46,7 +46,7 @@ details{margin-bottom:12px;color:var(--d);font-size:15px}details summary{cursor:
 .steps{list-style:none;margin:8px 0 0;padding:0 0 0 18px;border-left:1px solid var(--l)}
 .steps li{position:relative;padding:0 0 14px 6px;color:var(--t)}
 .steps li::before{content:"";position:absolute;left:-23px;top:7px;width:9px;height:9px;border-radius:50%;background:var(--l)}
-.soch{margin:0 0 8px;color:var(--d);font-size:14px}.soch>summary{min-height:32px}#chat{overflow-anchor:none}.soch summary,.runsum summary{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sochbody{max-height:38vh;overflow-y:auto;overscroll-behavior:contain}.runsum ol{max-height:38vh;overflow-y:auto;overscroll-behavior:contain}
+.soch{margin:0 0 8px;color:var(--d);font-size:14px}.soch>summary{min-height:32px}#chat{overflow-anchor:none}.soch summary,.runsum summary{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sochbody{max-height:38vh;overflow-y:auto;overscroll-behavior:contain;scroll-behavior:smooth;padding-bottom:12px;line-height:1.55;scroll-padding-bottom:12px}.runsum ol{max-height:38vh;overflow-y:auto;overscroll-behavior:contain}
 details .sochbody{white-space:normal;border-left:2px solid var(--l);padding-left:12px;margin-top:6px;overflow-wrap:anywhere}details .sochbody div{white-space:normal;border-left:0;padding-left:0;margin-top:0}details .sochbody .codewrap{border-left:1px solid var(--l)}details .sochbody .codehead{padding-left:12px}.sochbody p{margin:0 0 8px;white-space:pre-wrap}
 .sochbody pre,.kod pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
 .run li,.runsum li{flex-wrap:wrap}li .soch,li .kod{flex:1 1 100%;margin:0}.kod pre{margin:4px 0;color:var(--t)}
@@ -573,7 +573,14 @@ function paint(box,t,a,done){a=stripTool(a);t=stripTool(t);
   const thinking=!done&&!a;
   if(!thinking&&box.dataset.sec===undefined)box.dataset.sec=secs(+box.dataset.t0);
   th.firstChild.textContent=thinking?"Soch raha hoon… "+secs(+box.dataset.t0)+"s":+box.dataset.sec?box.dataset.sec+"s tak socha":"Socha";
-  th.lastChild.innerHTML=md(t);
+  // soch batch mein jump na kare: akshar thoda-thoda karke smooth dikhao, dabba neeche tak scroll rakho taaki aakhri line poori dikhe
+  const sb=th.lastChild;box._tFull=t;
+  const sochScroll=()=>{if(sb.scrollHeight-sb.scrollTop-sb.clientHeight<90)sb.scrollTop=sb.scrollHeight};
+  if(!thinking||done){clearInterval(box._tTimer);box._tTimer=0;box._tShown=t.length;sb.innerHTML=md(t);sochScroll()}
+  else if(box._tShown===undefined||box._tShown>t.length){box._tShown=Math.min(t.length,120);sb.innerHTML=md(t.slice(0,box._tShown));sochScroll()}
+  if(thinking&&!done&&!box._tTimer){box._tTimer=setInterval(()=>{const full=box._tFull||"";if(box._tShown>=full.length){clearInterval(box._tTimer);box._tTimer=0;return}
+   box._tShown=Math.min(full.length,box._tShown+Math.max(3,Math.ceil((full.length-box._tShown)/14)));
+   const b=box.querySelector(":scope>.soch>.sochbody");if(b){const near=b.scrollHeight-b.scrollTop-b.clientHeight<90;b.innerHTML=md(full.slice(0,box._tShown));if(near)b.scrollTop=b.scrollHeight}},40)}
   const want=box.dataset.soch?box.dataset.soch==="1":thinking;if(th.open!==want)th.open=want}
  j.innerHTML=a?md(a):done?"":'<span class="dots"><i></i><i></i><i></i></span>';
  if(done&&!parseTool(a)){j.querySelectorAll("pre").forEach(p=>{const head=p.closest(".codewrap")?.querySelector(".codehead");if(head)head.append(copyBtn(p.textContent,"copy iconbtn"));const pv=previewBtn(p.textContent);if(pv)(p.closest(".codewrap")||p).after(pv)});const acts=el("div","acts");acts.append(speakBtn(a),copyBtn(a),...rateBtns(a));box.append(acts)}
