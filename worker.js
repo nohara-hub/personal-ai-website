@@ -175,7 +175,7 @@ export default {
     const origin = req.headers.get("Origin") || "";
     const h = { "Access-Control-Allow-Origin": ALLOWED.includes(origin) ? origin : ALLOWED[0], "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "POST, OPTIONS", Vary: "Origin" };
     const fail = (error, status) => Response.json({ error }, { status, headers: h });
-    const max = { "/api/chat": 10, "/api/tts": 30, "/api/stt": 10, "/api/mcp": 10, "/api/hook": 10, "/api/linux": 6, "/api/search": 10 }[path];
+    const max = { "/api/chat": 10, "/api/tts": 30, "/api/stt": 10, "/api/mcp": 10, "/api/hook": 10, "/api/linux": 6, "/api/search": 10, "/api/image": 4 }[path];
     if (!max) return fail("Not found", 404);
     if (req.method === "OPTIONS") return new Response(null, { headers: h });
     if (req.method !== "POST") return fail("POST only", 405);
@@ -192,6 +192,17 @@ export default {
     if (Number(req.headers.get("Content-Length") || 0) > 7500000) return fail("Request too large", 413);
 
     if (path === "/api/search") return webSearch(req, env, h, fail);
+    if (path === "/api/image") { // Cloudflare Workers AI Flux: photo par kisi ka naam/logo nahi aata
+      const { prompt } = await req.json().catch(() => ({}));
+      const pr = String(prompt || "").trim().slice(0, 500);
+      if (!pr) return fail("Photo ke liye prompt nahi mila", 400);
+      if (!env.AI) return fail("Photo wala AI abhi nahi hai", 502);
+      try {
+        const r = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", { prompt: pr, steps: 4 });
+        if (!r || !r.image) return fail("Photo nahi bani", 502);
+        return Response.json({ image: r.image }, { headers: h });
+      } catch (e) { return fail("Photo nahi bani: " + String(e.message || e).slice(0, 150), 502); }
+    }
     if (path === "/api/linux") return linux(req, h, fail);
     // Poori site ka daily cap: KV binding USAGE ho tabhi (approximate)
     if (env.USAGE) {
