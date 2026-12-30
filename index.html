@@ -536,6 +536,11 @@ const isToolJunk=x=>{const t=String(x||"").trim();return !t||/\[object (PointerE
 const cleanHist=h=>h.filter(m=>!m.hidden&&(m.tool||!isToolJunk(m.content))).map(m=>({...m,content:m.tool?m.content:stripTool(m.content)})).filter(m=>m.content);
 const isSmall=q=>{const t=String(q||"").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu," ").replace(/\s+/g," ").trim();
  return /^(hi+|hello+|hey+|hii+|namaste|namaskar|salaam|assalamualaikum|kaise ho|kaisa hai|kaisi ho|kya haal( hai)?|kya hal( hai)?|how are you|thanks|thank you|shukriya|dhanyavaad|ok|okay|theek hai|thik hai|bye|alvida|good (morning|afternoon|evening|night)|suprabhat|shubh ratri|aur batao|kya kar rahe ho|kya kar rhe ho)( bhai| dost| orin)?$/.test(t)};
+// Auto model chunav: chhota sawal halka model, coding/bada sawal bada model. Manual pick kabhi nahi badalta.
+const BADA_RE=/```|\b(code|coding|program|programming|script|debug|bug|function|python|javascript|typescript|java|html|css|website|api|database|sql|regex|algorithm|compile|github|linux|terminal|json|server|deploy|app)\b|website banao|app banao|कोड|प्रोग्राम|वेबसाइट|ऐप बनाओ|गलती ठीक|स्क्रिप्ट|डेटाबेस|सर्वर|detail mein|vistaar se|विस्तार|analysis|विश्लेषण|samjhao|समझाओ|plan banao|योजना|essay|निबंध|kahani likho|कहानी लिखो|ganit|गणित|math|hisaab|हिसाब|logic|तर्क|compare|तुलना|step by step/i;
+const badaSawalQ=(q,hidden,file)=>{if(file)return true;const t=String(q||"");if(t.length>500)return true;
+ const peeche=hist.filter(m=>m.role==="user").slice(-2).map(m=>m.content).join("\n");
+ return BADA_RE.test((peeche+"\n"+t).slice(-3000))};
 // ---- Kaam ka panel: soch ki line, kya karunga, samay ke saath kaam, aakhir mein saar ----
 let run=null,runTimer=0;
 const short=(x,n=90)=>{x=String(x||"").replace(/\s+/g," ").trim();return x.length>n?x.slice(0,n-1)+"…":x};
@@ -1051,7 +1056,11 @@ async function send(toolQ,note){
  const SERVER=["gemini","groq","zai","kilo","nvidia","cohere","openrouter","mistral","cerebras","cloudflare"];
  let tries,error="";
  if(manual){const[id,model]=manual.split("|");tries=goodKey(id)?[[id,model],...(SERVER.includes(id)?[["server",id,model]]:[])]:[["server",id,model]]}
- else if(first==="auto"){tries=[...Object.keys(P).filter(i=>goodKey(i)).flatMap(i=>P[i].m.map(m=>[i,m]))];const cu=JSON.parse(get("customAI","{}"));if(get("key_custom")&&cu.u&&cu.m)tries.push(["custom",cu.m]);tries.push(["free"])}
+ else if(first==="auto"){tries=[...Object.keys(P).filter(i=>goodKey(i)).flatMap(i=>P[i].m.map(m=>[i,m]))];const cu=JSON.parse(get("customAI","{}"));if(get("key_custom")&&cu.u&&cu.m)tries.push(["custom",cu.m]);tries.push(["free"]);
+  // Bada/coding sawal: bada model aage (Groq Qwen/GPT-OSS, Gemini bada), halka peeche. Chhota sawal: purana halka-first order.
+  if(!light&&badaSawalQ(q,hidden,sentFile)){const rank={"groq|qwen/qwen3.8-27b":0,"groq|openai/gpt-oss-120b":1,"gemini|gemini-3.8-flash":2,"gemini|gemini-flash-latest":3,"gemini|gemini-2.5-flash":4,"cerebras|qwen-3.8-27b":5,"cerebras|gpt-oss-120b":6,"hf|openai/gpt-oss-120b":7,"zai|glm-4.7-flash":8,"kilo|kilo-auto/free":9,"nvidia|nvidia/nemotron-3.5-lightning-30b-a3b":10,"cohere|command-a-03-2025":11,"openrouter|openrouter/free":12,"mistral|mistral-small-latest":13};
+   if(sentFile){rank["gemini|gemini-3.8-flash"]=-3;rank["gemini|gemini-flash-latest"]=-2;rank["gemini|gemini-2.5-flash"]=-1}
+   tries=tries.map((t,i)=>[t,i]).sort((a,b)=>((rank[a[0][0]+"|"+a[0][1]]??50)-(rank[b[0][0]+"|"+b[0][1]]??50))||a[1]-b[1]).map(x=>x[0])}}
  else if(first==="free")tries=[["free"]];
  else if(first==="custom"){const cu=JSON.parse(get("customAI","{}"));if(!get("key_custom")||!cu.u||!cu.m){tries=[];error="Apne AI ke liye naam, API URL, model aur key, chaaron chahiye."}else tries=[["custom",cu.m]]}
  else if(!goodKey(first))tries=[["server",first]];

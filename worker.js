@@ -65,14 +65,26 @@ function serverSystem(body) {
 const GEMINI_VOICES = ["Sulafat", "Achird", "Aoede", "Charon", "Kore", "Puck"];
 const GEMINI_STYLE = "Say this in a warm, natural, friendly voice like an Indian friend chatting. Clear Hindi, English words pronounced the Indian way, relaxed pace, not like a news reader: ";
 
+// Model chunav (Auto): chhota sawal halka model (tez, limit bache), coding/bada sawal bada model.
+// Chhota model pehle sawal dekhta hai jaisa niyam: pehchan yahin hoti hai, bada kaam bade model ko jaata hai.
+const BADA_RE = /```|\b(code|coding|program|programming|script|debug|bug|function|python|javascript|typescript|java|html|css|website|api|database|sql|regex|algorithm|compile|github|linux|terminal|json|server|deploy|app)\b|website banao|app banao|कोड|प्रोग्राम|वेबसाइट|ऐप बनाओ|गलती ठीक|स्क्रिप्ट|डेटाबेस|सर्वर|detail mein|vistaar se|विस्तार|analysis|विश्लेषण|samjhao|समझाओ|plan banao|योजना|essay|निबंध|kahani likho|कहानी लिखो|ganit|गणित|math|hisaab|हिसाब|logic|तर्क|compare|तुलना|step by step/i;
+function badaSawal(messages) {
+  const users = messages.filter(m => m.role === "user");
+  const last = users[users.length - 1];
+  if (!last) return false;
+  if (last.file) return true; // photo/file: bada (dekhne wala) model pehle
+  if (last.content.length > 500) return true;
+  // pichhle 2 user sawal bhi dekho: "haan bana do" jaisa chhota jawab coding baat ke baad bhi bade model ko jaye
+  return BADA_RE.test(users.slice(-3).map(m => m.content).join("\n").slice(-3000));
+}
 // Chhote sawaal (translation, hello) par kam sochna = tez jawab. 2.5 models budget lete hain, naye models level.
 function thinkCfg(model, messages) {
-  const last = [...messages].reverse().find(m => m.role === "user"), quick = last && !last.file && last.content.length <= 300;
+  const last = [...messages].reverse().find(m => m.role === "user"), quick = last && !last.file && last.content.length <= 300 && !badaSawal(messages);
   if (model.startsWith("gemini-2.5")) return { includeThoughts: !quick, thinkingBudget: quick ? 0 : -1 };
   return { includeThoughts: true, thinkingLevel: quick ? "low" : "medium" };
 }
 
-const isQuick = messages => { const last = [...messages].reverse().find(m => m.role === "user"); return !!last && !last.file && last.content.length <= 300; };
+const isQuick = messages => { const last = [...messages].reverse().find(m => m.role === "user"); return !!last && !last.file && last.content.length <= 300 && !badaSawal(messages); };
 async function request(id, base, key, model, messages, think, web) {
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), isQuick(messages) ? 6000 : 12000);
   try { return await requestRaw(id, base, key, model, messages, think, ctl.signal, web); }
@@ -286,9 +298,9 @@ export default {
     }
     const raw = await req.text();
     if (raw.length > 7000000) return fail("This chat is too long. Start a new chat.", 413);
-    let messages, web=false, only="", onlyModel="", userKey="";
+    let messages, web=false, only="", onlyModel="", userKey="", srvMode="";
     try {
-      const body=JSON.parse(raw); web=!!body.web; only=body.provider||""; onlyModel=body.model||""; userKey=String(body.userKey||"").trim().slice(0,300);
+      const body=JSON.parse(raw); web=!!body.web; only=body.provider||""; onlyModel=body.model||""; srvMode=body.mode||""; userKey=String(body.userKey||"").trim().slice(0,300);
       // Client ka system prompt bilkul nahi maana jaata: sirf user/assistant baatein lo, system server khud lagata hai.
       messages = body.messages
         .filter(m => ["user", "assistant"].includes(m.role) && typeof m.content === "string")
@@ -300,15 +312,31 @@ export default {
     if (!only) await loadCool(); // KV ho to purane cooldown restart ke baad bhi lagein
 
     let last = "server par koi key nahi lagi";
-    const quick = isQuick(messages);
+    // Auto mein sawal dekhkar order: bada/coding sawal bada model pehle, chhota sawal halka model pehle.
+    // Manual (only/onlyModel) mein order bilkul nahi badalta: chuna model wahi chalega.
+    const bada = !only && srvMode !== "small" && badaSawal(messages);
+    const quick = !bada && isQuick(messages);
+    const byId = Object.fromEntries(PROVIDERS.map(p => [p[0], p]));
+    const flat = list => list.map(([id, model]) => [...byId[id].slice(0, 3), model]);
+    let attempts;
+    if (only) attempts = PROVIDERS.filter(x => x[0] === only).flatMap(([id, k, b, models]) => (onlyModel ? [onlyModel] : models).map(model => [id, k, b, model]));
+    else if (bada) {
+      const hasFile = messages.some(m => m.role === "user" && m.file);
+      const bigFirst = hasFile
+        ? [["gemini","gemini-3.8-flash"],["gemini","gemini-flash-latest"],["gemini","gemini-2.5-flash"],["groq","qwen/qwen3.8-27b"],["groq","openai/gpt-oss-120b"]]
+        : [["groq","qwen/qwen3.8-27b"],["groq","openai/gpt-oss-120b"],["gemini","gemini-3.8-flash"],["gemini","gemini-flash-latest"],["gemini","gemini-2.5-flash"],["cerebras","qwen-3.8-27b"],["cerebras","gpt-oss-120b"],["zai","glm-4.7-flash"],["kilo","kilo-auto/free"],["nvidia","nvidia/nemotron-3.5-lightning-30b-a3b"],["cohere","command-a-03-2025"],["openrouter","openrouter/free"],["mistral","mistral-small-latest"]];
+      const seen = new Set(bigFirst.map(x => x.join("|")));
+      attempts = flat([...bigFirst, ...PROVIDERS.flatMap(([id,,,models]) => models.map(model => [id, model])).filter(x => !seen.has(x.join("|")))]);
+    } else attempts = PROVIDERS.flatMap(([id, k, b, models]) => models.map(model => [id, k, b, model]));
     for (let pass = 0; pass < 2; pass++) {
      let skippedCool = false;
-     for (const [id, keyName, base, models] of (only ? PROVIDERS.filter(x => x[0] === only) : PROVIDERS)) {
+     const deadProv = new Set(); // limit/key galti par us provider ke baaki model is pass mein skip
+     for (const [id, keyName, base, model] of attempts) {
+      if (deadProv.has(id)) continue;
       const key = keyName ? (env[keyName] || ((id === "nvidia" || id === "cohere") ? userKey : "")) : ""; // kilo: keyName khali = bina key free
       if (keyName && !key) { if (only) last = id + " server par key nahi lagi"; continue; }
       if (!only && pass === 0 && cool.get(id) > Date.now()) { last = id + " limit (skip)"; skippedCool = true; continue; }
-      // Manual chuna model wahi chalega; list mein na ho tab bhi wahi, chup-chaap doosra nahi
-      for (const model of (onlyModel ? [onlyModel] : models)) {
+      {
         const mk = id + "|" + model;
         if (!only && pass === 0 && coolM.get(mk) > Date.now()) { last = mk + " band (skip)"; skippedCool = true; continue; }
         let r;
@@ -318,7 +346,7 @@ export default {
           if (r.status === 400) r = await request(id, base, key, model, messages, false, web); }
         } catch { last = id + " network/timeout"; if (!only) setCool(coolM, "coolM:", mk, Date.now() + 300000); continue; }
         if (!r.ok) { last = id + " " + r.status;
-          if ([401, 402, 403, 429].includes(r.status)) { if (!only) setCool(cool, "cool:", id, Date.now() + (r.status === 429 ? 600000 : 1800000)); break; }
+          if ([401, 402, 403, 429].includes(r.status)) { if (!only) setCool(cool, "cool:", id, Date.now() + (r.status === 429 ? 600000 : 1800000)); deadProv.add(id); continue; }
           if (!only) setCool(coolM, "coolM:", mk, Date.now() + (r.status === 404 ? 1800000 : 300000));
           continue; }
 
