@@ -76,13 +76,17 @@ footer{padding:8px 12px 10px}
 .aplayer .aplay{background:var(--a);color:var(--on);border-color:var(--a);min-width:64px}
 .aplayer .atime{margin-left:auto;color:var(--d);font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .aplayer input[type=range]{width:100%;height:36px;margin:2px 0 0;accent-color:var(--a);cursor:pointer}
-.ttsplayer{padding:12px;margin:8px 0;border:2px solid var(--a)}
-.ttsplayer .atitle{font-weight:800;font-size:16px;margin-bottom:8px}
-.ttsplayer .arow{flex-wrap:wrap}
-.ttsplayer button{min-height:48px;font-size:16px;padding:8px 16px}
-.ttsplayer input[type=range]{height:44px}
-.ttsplayer .astatus{color:var(--d);font-size:14px;margin-top:2px}
-@media(max-width:480px){.ttsplayer .atime{margin-left:auto;font-size:15px}}
+#ttsbar{flex:none;padding:8px 10px 4px;background:var(--bg);z-index:2}
+#ttsbar>*{max-width:720px;margin-left:auto;margin-right:auto}
+.ttsplayer{padding:8px 10px;margin:0;border:1px solid var(--l);border-radius:999px;background:var(--s);box-shadow:0 6px 24px #0006}
+.ttsplayer .arow{flex-wrap:nowrap;gap:6px}
+.ttsplayer button{min-height:44px;font-size:15px;padding:6px 12px;flex:none}
+.ttsplayer .aplay{width:48px;height:48px;min-width:48px;border-radius:50%;padding:0;font-size:17px;background:var(--t);color:var(--bg);border-color:var(--t)}
+.ttsplayer .atime{margin-left:0;flex:none}
+.ttsplayer input[type=range]{flex:1;min-width:36px;width:auto;height:44px;margin:0}
+.ttsplayer .x{width:44px;height:44px;min-width:44px;border-radius:50%;padding:0;font-size:18px;background:none;border-color:transparent;color:var(--t)}
+.ttsplayer .astatus{color:var(--d);font-size:13px;margin:2px 8px 4px;text-align:center}
+@media(max-width:480px){#ttsbar{padding:6px 6px 2px}.ttsplayer{padding:6px 8px}.ttsplayer .arow{gap:4px}.ttsplayer button{padding:6px 8px;min-width:44px}.ttsplayer .atime{font-size:13px}.ttsplayer .aplay{width:46px;height:46px;min-width:46px}}
 #attachcard .fic{width:56px;height:56px;flex:none;border-radius:10px;background:var(--s);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--d);gap:2px}
 #attachcard .fic svg{width:22px;height:22px}
 #attachcard .meta{flex:1;min-width:0}
@@ -150,6 +154,7 @@ dialog.dlg input,dialog.dlg textarea{width:100%;box-sizing:border-box;border:1px
 <button id="speakall" aria-label="Jawab apne aap sunao" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4H4z"/><path class="w" d="M16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11"/></svg></button>
 <button id="new" aria-label="Nayi chat"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
 </header>
+<div id="ttsbar" hidden></div>
 <!-- AD SLOT: only after AdSense approval -->
 <div id="ad" hidden></div>
 <main id="chat"></main>
@@ -401,18 +406,21 @@ async function audioPut(key,blobs){memAudio.set(key,blobs);
    all.onsuccess=prune;keys.onsuccess=prune;tx.oncomplete=ok;tx.onerror=()=>no(tx.error)});db.close()}catch{}}
 function stopSpeak(){job++;player.pause();window.speechSynthesis?.cancel();
  if(ttsCtl){ttsCtl.chunks.forEach(x=>URL.revokeObjectURL(x.url));ttsCtl.box.remove();ttsCtl=null}
+ const tb=$("ttsbar");if(tb){tb.innerHTML="";tb.hidden=true}
  if(spkBtn)spkState(spkBtn,"idle",spkBtn.classList.contains("cached")?"Save hai, phir suno":"Jawab suno");spkBtn=null}
 const plain=s=>s.replace(/```[\s\S]*?```/g," The code is shown on screen. ").replace(/\[([^\]]+)\]\([^)]+\)/g,"$1").replace(/https?:\/\/\S+/g,"").replace(/\p{Extended_Pictographic}/gu,"").replace(/[*#`>_|]/g,"").trim().slice(0,5000);
 
-// ===== Jawab ki awaaz (TTS) bada player: speaker dabate hi jawab ke neeche dikhe =====
+// ===== Jawab ki awaaz (TTS) player: speaker dabate hi header/model ke neeche chipka dikhe, scroll par wahi rahe =====
 let ttsCtl=null;
 const ttsTotal=c=>c.chunks.reduce((sum,x)=>sum+(x.dur||0),0);
 function ttsPos(c){let sum=0;for(let i=0;i<c.idx;i++)sum+=c.chunks[i]?.dur||0;return sum+(player.currentTime||0)}
 function ttsSync(){const c=ttsCtl;if(!c)return;const tot=ttsTotal(c),pos=Math.min(ttsPos(c),tot||ttsPos(c));
  c.time.textContent=apTime(pos)+" / "+apTime(tot)+(c.done?"":" …");
  if(document.activeElement!==c.range&&tot)c.range.value=Math.round(pos/tot*1000);
- c.playBtn.textContent=c.playing?"❚❚ Roko":"▶ Chalao";
- c.status.textContent=c.note||(c.playing?"Awaaz chal rahi hai — line kheenchkar aage-peeche karo":c.chunks.length?"Ruki hai — Chalao dabao ya line aage-peeche karo":"Awaaz taiyaar ho rahi hai…")}
+ c.playBtn.textContent=c.playing?"❚❚":"▶";
+ c.playBtn.setAttribute("aria-label",c.playing?"Awaaz roko":"Awaaz chalao");
+ c.status.textContent=c.note||(c.chunks.length?"":"Awaaz taiyaar ho rahi hai…");
+ c.status.hidden=!c.status.textContent}
 function ttsPlayChunk(c,i,off=0){c.idx=i;const ch=c.chunks[i];if(!ch)return;c.started=true;
  if(player.src!==ch.url)player.src=ch.url;
  const go=()=>{try{player.currentTime=off}catch{}if(c.playing)player.play().catch(()=>{c.playing=false;ttsSync()});ttsSync()};
@@ -430,15 +438,15 @@ async function ttsAddChunk(c,blob){const url=URL.createObjectURL(blob);
  if(c.waiting&&c.playing){c.waiting=false;ttsPlayChunk(c,c.chunks.length-1,0)}}
 function showTtsPlayer(btn){document.querySelectorAll(".ttsplayer").forEach(x=>x.remove());
  const box=el("div","aplayer ttsplayer");
- box.innerHTML='<div class="atitle">🔊 Jawab ki awaaz</div><div class="arow">'
-  +'<button type="button" class="aplay" data-tp="play" aria-label="Awaaz chalao ya roko">▶ Chalao</button>'
+ box.innerHTML='<div class="arow">'
+  +'<button type="button" class="aplay" data-tp="play" aria-label="Awaaz chalao">▶</button>'
   +'<button type="button" data-tp="back" aria-label="10 second peeche">−10</button>'
   +'<button type="button" data-tp="fwd" aria-label="10 second aage">+10</button>'
-  +'<span class="atime">0:00 / 0:00</span></div>'
+  +'<span class="atime">0:00 / 0:00</span>'
   +'<input type="range" min="0" max="1000" value="0" step="1" aria-label="Awaaz aage peeche karo">'
+  +'<button type="button" class="x" data-tp="close" aria-label="Player band karo">✕</button></div>'
   +'<div class="astatus">Awaaz taiyaar ho rahi hai…</div>';
- const anchor=btn?.closest(".acts")||btn;
- if(anchor)anchor.after(box);else $("chat").append(box);
+ const bar=$("ttsbar");bar.innerHTML="";bar.append(box);bar.hidden=false;
  const c={box,btn,chunks:[],idx:0,playing:false,waiting:false,done:false,note:"",mobile:false,started:false,
   playBtn:box.querySelector('[data-tp="play"]'),range:box.querySelector("input[type=range]"),
   time:box.querySelector(".atime"),status:box.querySelector(".astatus")};
@@ -458,7 +466,7 @@ function showTtsPlayer(btn){document.querySelectorAll(".ttsplayer").forEach(x=>x
  box.querySelector('[data-tp="back"]').onclick=()=>ttsSeek(c,ttsPos(c)-10);
  box.querySelector('[data-tp="fwd"]').onclick=()=>ttsSeek(c,ttsPos(c)+10);
  c.range.addEventListener("input",()=>{const tot=ttsTotal(c);if(tot)ttsSeek(c,c.range.value/1000*tot)});
- box.scrollIntoView({block:"nearest",behavior:"smooth"});
+ box.querySelector('[data-tp="close"]').onclick=()=>stopSpeak();
  ttsSync();return c}
 player.addEventListener("timeupdate",()=>{if(ttsCtl&&!ttsCtl.mobile)ttsSync()});
 player.addEventListener("ended",()=>{const c=ttsCtl;if(!c||c.mobile)return;
