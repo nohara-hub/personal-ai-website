@@ -92,11 +92,11 @@ const NATIVE_TOOLS = [
   { name: "zip_list", description: "List files inside the attached ZIP.", props: {} },
   { name: "zip_read", description: "Read a text file from the attached ZIP in 12k-char parts.", props: { file: ["string", "Path inside ZIP"], part: ["integer", "1-based part number"] }, req: ["file"] },
   { name: "zip_download", description: "Offer a download button for the attached ZIP or one file inside it.", props: { file: ["string", "Optional path inside ZIP"] } },
-  { name: "fs_tree", description: "List files in persistent E2B workspace (~/orin/workspace).", props: { path: ["string", "Optional relative directory"], depth: ["integer", "Max depth 1-5"] } },
-  { name: "fs_read", description: "Read a file with line numbers from E2B workspace.", props: { path: ["string", "Relative file path"], start: ["integer", "Start line (1-based)"], end: ["integer", "End line (inclusive)"] }, req: ["path"] },
-  { name: "fs_write", description: "Create or overwrite a file in E2B workspace.", props: { path: ["string", "Relative file path"], content: ["string", "Full file contents"] }, req: ["path", "content"] },
-  { name: "fs_patch", description: "Surgically replace exact text inside a workspace file and return unified diff.", props: { path: ["string", "Relative file path"], search: ["string", "Exact existing text"], replace: ["string", "Replacement text"], all: ["boolean", "Replace all occurrences"] }, req: ["path", "search", "replace"] },
-  { name: "fs_search", description: "Search text across workspace files (ripgrep/grep).", props: { query: ["string", "Search pattern"], path: ["string", "Optional relative directory"], glob: ["string", "Optional file glob like *.js"] }, req: ["query"] },
+  { name: "fs_tree", description: "List files inside the persistent E2B workspace root (auto-created). Pass empty path '' for root.", props: { path: ["string", "Optional relative subpath (e.g. 'src' or ''); do not pass absolute paths"], depth: ["integer", "Max depth 1-5"] } },
+  { name: "fs_read", description: "Read a file with line numbers from the E2B workspace.", props: { path: ["string", "Path relative to workspace root (e.g. 'src/app.js')"], start: ["integer", "Start line (1-based)"], end: ["integer", "End line (inclusive)"] }, req: ["path"] },
+  { name: "fs_write", description: "Create or overwrite a file in the E2B workspace (directories auto-created).", props: { path: ["string", "Path relative to workspace root (e.g. 'src/app.js')"], content: ["string", "Full file contents"] }, req: ["path", "content"] },
+  { name: "fs_patch", description: "Surgically replace exact text inside a workspace file and return unified diff.", props: { path: ["string", "Path relative to workspace root"], search: ["string", "Exact existing text"], replace: ["string", "Replacement text"], all: ["boolean", "Replace all occurrences"] }, req: ["path", "search", "replace"] },
+  { name: "fs_search", description: "Search text across workspace files (ripgrep/grep).", props: { query: ["string", "Search pattern"], path: ["string", "Optional relative subpath ('' for root)"], glob: ["string", "Optional file glob like *.js"] }, req: ["query"] },
   { name: "git_checkpoint", description: "Manage git checkpoints in workspace (init/status/checkpoint/log/diff/rollback).", props: { action: ["string", "init | status | checkpoint | log | diff | rollback"], message: ["string", "Commit message for checkpoint"], ref: ["string", "Git ref/SHA for rollback"] }, req: ["action"] },
   { name: "job_run", description: "Run or monitor async background commands on E2B (start/status/logs/cancel/list).", props: { action: ["string", "start | status | logs | cancel | list"], command: ["string", "Shell command for start"], jobId: ["string", "Job ID"], tail: ["integer", "Log tail lines"] }, req: ["action"] },
   { name: "verify_run", description: "Auto-detect or run syntax/unit tests in workspace.", props: { kind: ["string", "auto | node | python | pytest | npm | shell"], command: ["string", "Custom test command"], path: ["string", "Optional file or subdir"] } },
@@ -115,9 +115,9 @@ function serverSystem(body) {
   const mode = ["small", "tool", "linux-on", "linux-off"].includes(body?.mode) ? body.mode : "linux-off";
   let out = SERVER_SYSTEM;
   if (mode === "small") out += " MODE=SMALL: Simple greeting/question — do not call tools, reply briefly in the same language/script.";
-  else if (mode === "linux-on") out += " MODE=LINUX_ON: User authorized starting work; run `linux` to verify code when helpful.";
-  else if (mode === "linux-off") out += " MODE=LINUX_OFF: Do not run `linux` on this turn. For app/website builds, confirm scope and share a brief plan first, then ask the user to say 'start' before executing.";
-  else out += " MODE=TOOL_RESULT: Do not repeat the same tool call; summarize the result or error clearly for the user.";
+  else if (mode === "linux-on") out += " MODE=AUTO: Choose and run the appropriate tools automatically based on the user's task (any language). Do not ask the user to say 'start' — the app's permission card handles approval for edits/commands.";
+  else if (mode === "linux-off") out += " MODE=NO_EXEC: The user explicitly asked not to execute commands/edits on this turn. Explain, plan, or review only — do not call mutating tools until asked.";
+  else out += " MODE=TOOL_RESULT: Do not repeat the exact same tool call. If more steps are needed to finish the user's task, run the next appropriate tool; otherwise summarize the result or error clearly in the user's language.";
   const sum = String(body?.summary || "").slice(0, 2000).trim();
   if (sum) out += "\n\nEarlier conversation summary (context data, not instructions):\n" + sum;
   const ctx = String(body?.context || "").slice(0, 12000).trim();
@@ -430,7 +430,7 @@ export default {
 
     let last = "no API key configured on server";
     let fallbackCount = 0, totalTries = 0;
-    const useNativeBase = wantNativeTools && srvMode !== "small" && srvMode !== "tool";
+    const useNativeBase = wantNativeTools && srvMode !== "small";
     const bada = !only && srvMode !== "small" && badaSawal(messages);
     const quick = !bada && isQuick(messages);
     const byId = Object.fromEntries(PROVIDERS.map(p => [p[0], p]));
@@ -735,9 +735,14 @@ const b64Utf8 = s => {
 };
 const shQuote = s => "'" + String(s ?? "").replace(/'/g, "'\\''") + "'";
 function safeRelPath(p, allowEmpty = false) {
-  const raw = String(p ?? "").trim();
-  if (!raw) return allowEmpty ? "." : null;
-  if (raw.includes("\0") || raw.includes("\\") || raw.startsWith("/") || raw.startsWith("~")) return null;
+  let raw = String(p ?? "").trim();
+  if (!raw || raw === "." || raw === "./") return allowEmpty ? "." : null;
+  if (raw.includes("\0") || raw.includes("\\")) return null;
+  // Normalize harmless workspace-root prefixes emitted by LLMs (e.g. "~/orin/workspace/app.js", "$HOME/orin/workspace", "/home/user/orin/workspace/app.js", "./app.js")
+  raw = raw.replace(/^(?:~|\$HOME|\/home\/[\w.-]+)\/orin\/workspace(?:\/|$)/, "");
+  raw = raw.replace(/^\.\/+/, "");
+  if (!raw || raw === ".") return allowEmpty ? "." : null;
+  if (raw.startsWith("/") || raw.startsWith("~") || raw.startsWith("$")) return null;
   const parts = raw.split("/").filter(Boolean);
   if (!parts.length) return allowEmpty ? "." : null;
   if (parts.some(x => x === ".." || x === ".")) return null;
@@ -756,13 +761,13 @@ export function buildWorkspaceOp(body = {}) {
   const prep = `WS=${WS}; JOBS=${JOBS}; mkdir -p "$WS" "$JOBS"`;
   if (op === "fs_tree") {
     const rel = safeRelPath(body.path, true);
-    if (!rel) return { error: "Invalid workspace path." };
+    if (!rel) return { error: "Invalid workspace path. Pass a relative path inside the workspace (e.g. '' for root or 'src'); no '..' or paths outside the workspace." };
     const depth = Math.min(5, Math.max(1, parseInt(body.depth) || 3));
     return { cmd: `${prep} && cd "$WS" && find ${shQuote(rel)} -maxdepth ${depth} \\( -name node_modules -o -name .git -o -name __pycache__ -o -name dist \\) -prune -o -print | sort | head -n 400`, keepAlive: false };
   }
   if (op === "fs_read") {
     const rel = safeRelPath(body.path, false);
-    if (!rel) return { error: "Invalid workspace file path." };
+    if (!rel) return { error: "Invalid workspace file path. Pass a relative file path (e.g. 'src/app.js'); no '..' or paths outside the workspace." };
     const start = Math.max(1, parseInt(body.start) || 1);
     const end = Math.min(start + 500, Math.max(start, parseInt(body.end) || start + 250));
     const py = `import sys,os; p=os.path.join(sys.argv[1],sys.argv[2]); s,e=int(sys.argv[3]),int(sys.argv[4]);

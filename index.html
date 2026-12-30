@@ -905,11 +905,10 @@ function parseTool(text){
  if(/^(mcp|save_notebook)$/.test(nm))args._broken=true;
  return{name:aliasTool(nm),args};
 }
-let memN=0,noTool=false,linuxOK=false;
-// Linux sirf tab, jab user khud kaam start karne ko bole. "Build a website" = pehle baat/idea/sujhaav, Linux nahi.
-const wantsStart=q=>{const t=String(q||"").toLowerCase();
- if(/(mat chalao|nahi chalana|nahin chalana|start mat|shuru mat|ruk jao|rok do|मत चलाओ|शुरू मत|रुक जाओ|रोक दो)/.test(t))return false;
- return /((start|shuru|शुरू|स्टार्ट)\s*(karo|kar do|karna|करो|कर दो))|(kaam|काम)\s*(start|shuru|शुरू)|(ab|अब)\s*(start|shuru|शुरू|bana|बना)|(bana do|bana lo|banakar do|बना दो|बना लो)|(code|linux|कोड)\s*(chalao|chala do|run karo|चलाओ|चला दो)|(run|execute)\s*(karo|kar do|करो)|(aage badho|continue karo|आगे बढ़ो)|(haan|ha|ok|okay|theek hai|thik hai|हाँ|ठीक है)[, ]+(karo|kar do|start|shuru|करो|कर दो)|(fix|theek|ठीक)\s*(kar do|karo|कर दो|करो)/.test(t)};
+let memN=0,noTool=false,linuxOK=true;
+// Auto-start tools for normal tasks & retries in any language; permission card (askPerm) gates writes/commands.
+// Only skip execution when the user explicitly opts out on this turn.
+const blocksRun=q=>/\b(don'?t|do not|never)\s+(run|execute|start|retry|edit|write|modify)\b|\b(just|only)\s+(plan|explain|review|suggest|discuss|describe|answer)\b|\bplan\s+only\b|\bwithout\s+(running|executing|editing)\b|(mat chalao|nahi chalana|nahin chalana|start mat|shuru mat|retry (mat|na)\s*karo|ruk jao|rok do|मत चलाओ|शुरू मत|रुक जाओ|रोक दो)/i.test(String(q||""));
 function memBubble(txt){const d=el("div","ai",txt);$("chat").append(d);hist.push({role:"assistant",content:txt});hist=hist.slice(-40);save();if(stick)bottom()}
 let askNo=null;
 function askPerm(what,key){const ok=json("allow");if(key&&ok.includes(key))return Promise.resolve(true);
@@ -1138,7 +1137,7 @@ function diary(done,left){try{if(!$("plugmem").checked)return;const q=(hist.find
 async function runTool(text,shown,box,think,nativeTool){
  if(noTool){depth=0;return}
  const tool=nativeTool&&nativeTool.name?{name:aliasTool(nativeTool.name),args:nativeTool.args||{}}:parseTool(text);if(!tool){depth=0;return}
- if((tool.name==="linux"||(WS_TOOLS.includes(tool.name)&&!wsIsRead(tool.name,tool.args)))&&!linuxOK){depth=0;memBubble("Linux was not run. First let us settle the plan — what to build, your idea, and my suggestion. When you say \"start karo\", only then will I start.");return}
+ if((tool.name==="linux"||(WS_TOOLS.includes(tool.name)&&!wsIsRead(tool.name,tool.args)))&&!linuxOK){depth=0;memBubble("Execution skipped because you asked not to run commands or edits on this turn. Ask me to run it when ready.");return}
  const chat=cur;let out;let{name,args}=tool;
  // Model aksar MCP tool ka naam hi "name" mein de deta hai (get_accelerator_quota) — use mcp call bana do
  const conns=json("conns"),toolName=t=>String(t||"").split("(")[0].trim();
@@ -1263,7 +1262,7 @@ async function send(toolQ,note){
  stopSpeak();
  const hidden=!!toolQ,q=toolQ||$("box").value.trim();
  if(!hidden&&!pendingFile&&kgStatusQ(q)&&await kgAnswer(q))return;
- if(!hidden&&attachLoading)return notice("Preparing attachment, please wait until it finishes");if(!q&&!pendingFile)return;if(!hidden){memN=0;memSent=false;noTool=!pendingFile&&isSmall(q);linuxOK=wantsStart(q)||!!pendingFile?.zipText;runFinish();runReset();run={t0:Date.now(),items:[],plan:"",soch:"",busy:0}}
+ if(!hidden&&attachLoading)return notice("Preparing attachment, please wait until it finishes");if(!q&&!pendingFile)return;if(!hidden){memN=0;memSent=false;noTool=!pendingFile&&isSmall(q);linuxOK=!blocksRun(q);runFinish();runReset();run={t0:Date.now(),items:[],plan:"",soch:"",busy:0}}
  view(false);if(!hist.length)$("chat").textContent="";
  if(!hidden){$("box").value="";grow()}
  const box=el("div","ai");if(!hidden)$("chat").append(el("div","user",q+(pendingFile?(q?"\n":"")+"📎 "+pendingFile.name+" ("+fmtSize(pendingFile.size||0)+")":"")));$("chat").append(box);paint(box,"","");bottom();
@@ -1282,8 +1281,8 @@ async function send(toolQ,note){
   +($("plugmem").checked&&work.length?" Saved work state, ruka hua kaam: "+work.map(w=>"[Project: "+w.project+" | ho gaya: "+(w.done||"-")+" | bacha hai: "+(w.left||"-")+" | files/jagah: "+(w.files||"-")+"]").join(" ")+" User purana/ruka kaam maange to naya shuru mat karo, yahi uthao aur jahan ruka tha wahan se aage badho.":"")
   +" Aaj ki date/time: "+new Date().toLocaleString("en-IN")+".";
   const sys=SYSTEM+(light?" CHHOTA SALAAM/SAWAL HAI: tool bilkul mat chalao, purana kaam khud se mat uthao, sirf seedha chhota jawab do, usi bhasha-lipi mein."
-   :(!hidden?(linuxOK?" USER NE KAAM START KARNE KO KAHA HAI: zaroorat ho to linux tool chala sakte ho, code chala kar jaancho."
-    :" LINUX BAND HAI is message par: user ne kaam start karne ko NAHI kaha, linux tool/code run bilkul mat karo. Website/app/code ki baat ho to pehle poochho kya banana hai, user ka idea lo, apna sujhaav aur chhota plan do, phir bolo: jab tum 'start karo' bologe tabhi kaam shuru karunga."):"")
+   :(!hidden?(linuxOK?" MODE=AUTO: Choose and run the appropriate tools automatically based on the user's task (any language). Do not ask the user to say 'start' — the app's permission card handles approval for edits/commands."
+    :" MODE=NO_EXEC: The user explicitly asked not to execute commands/edits on this turn. Explain, plan, or review only — do not call mutating tools until asked."):"")
   +(light?"":" Tool chalane se pehle ek chhoti line likho ki ab kya karoge, phir tool block. Soch aur beech ki baatein chhoti rakho.")
   +srvCtx
   +(kbVal?" Knowledge base: "+kbVal:"")
@@ -1320,7 +1319,7 @@ async function send(toolQ,note){
  for(const[id,model,model2]of tries){
   if(dead.has(id)||dead.has(ck(id,model)))continue;
   try{
-   const r=(id==="free"||id==="server")?await fetch(API,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:msgs,web:$("plugweb").checked,mode:srvMode,summary:rollingSum||"",context:light?"":srvCtx,kb:kbVal,instruction:$("custom").value.trim(),nativeTools:!light&&!hidden,...(id==="server"&&{provider:model,...(model2&&{model:model2})}),...((((id==="server"&&(model==="nvidia"||model==="cohere"))&&goodKey(model))?{userKey:get("key_"+model)}:(id==="free"&&first==="auto"&&!manual&&goodKey("nvidia"))?{userKey:get("key_nvidia")}:{}))})}):await direct(id,model,msgs,ctl.signal);
+   const r=(id==="free"||id==="server")?await fetch(API,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:msgs,web:$("plugweb").checked,mode:srvMode,summary:rollingSum||"",context:light?"":srvCtx,kb:kbVal,instruction:$("custom").value.trim(),nativeTools:!light&&depth<6,...(id==="server"&&{provider:model,...(model2&&{model:model2})}),...((((id==="server"&&(model==="nvidia"||model==="cohere"))&&goodKey(model))?{userKey:get("key_"+model)}:(id==="free"&&first==="auto"&&!manual&&goodKey("nvidia"))?{userKey:get("key_nvidia")}:{}))})}):await direct(id,model,msgs,ctl.signal);
    if(!r.ok){const d=await r.json().catch(()=>({}));error=(((id==="free"||id==="server")&&d.error))||(id==="free"?"Free":id==="server"?(P[model]?.n||"Server"):id==="custom"?(JSON.parse(get("customAI","{}")).n||"Custom AI"):P[id].n)+": "+why(r.status);
     if([401,402,403,429].includes(r.status)){const who=r.status===429?ck(id,model):(id==="server"?model:id);dead.add(who);if(first==="auto"&&!manual&&id!=="free"&&!(id==="server"&&r.status!==429)){cool[who]=Date.now()+(r.status===429?600000:1800000);coolSave()}}
     continue}
@@ -1399,7 +1398,7 @@ function plugins(q){
  const parts=["Mode: "+($("pick").value==="auto"?"Auto":$("pick").value)];
  const userKeys=Object.keys(P).filter(i=>get("key_"+i)).map(i=>P[i].n);
  if(userKeys.length)parts.push("User keys: "+userKeys.join(", "));
- parts.push(get("key_e2b")?"E2B Linux & Workspace: READY (persistent ~/orin/workspace; fs_tree, fs_read, fs_search, fs_write, fs_patch, git_checkpoint, job_run, verify_run, qa_browser, linux)":"E2B Linux: NOT CONFIGURED (do not claim code ran)");
+ parts.push(get("key_e2b")?"E2B Linux & Workspace: READY (auto-created workspace root; use relative paths, '' for root; fs_tree, fs_read, fs_search, fs_write, fs_patch, git_checkpoint, job_run, verify_run, qa_browser, linux)":"E2B Linux: NOT CONFIGURED (do not claim code ran)");
  if(codeQ)parts.push("Single self-contained HTML/canvas blocks get live Preview & Record buttons.");
  if(get("ghtoken"))parts.push("GitHub: connected as "+(get("ghuser")||"user")+" (public repos only)");
  if(tools)parts.push("Built-in tools: "+tools);
