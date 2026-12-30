@@ -76,6 +76,13 @@ footer{padding:8px 12px 10px}
 .aplayer .aplay{background:var(--a);color:var(--on);border-color:var(--a);min-width:64px}
 .aplayer .atime{margin-left:auto;color:var(--d);font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .aplayer input[type=range]{width:100%;height:36px;margin:2px 0 0;accent-color:var(--a);cursor:pointer}
+.ttsplayer{padding:12px;margin:8px 0;border:2px solid var(--a)}
+.ttsplayer .atitle{font-weight:800;font-size:16px;margin-bottom:8px}
+.ttsplayer .arow{flex-wrap:wrap}
+.ttsplayer button{min-height:48px;font-size:16px;padding:8px 16px}
+.ttsplayer input[type=range]{height:44px}
+.ttsplayer .astatus{color:var(--d);font-size:14px;margin-top:2px}
+@media(max-width:480px){.ttsplayer .atime{margin-left:auto;font-size:15px}}
 #attachcard .fic{width:56px;height:56px;flex:none;border-radius:10px;background:var(--s);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--d);gap:2px}
 #attachcard .fic svg{width:22px;height:22px}
 #attachcard .meta{flex:1;min-width:0}
@@ -309,7 +316,7 @@ function dlHtml(txt,u){
 // Awaaz player: upar dikhe, line chale, haath se aage-peeche (seek), 10 second aage/peeche, band/chalu
 const apTime=s=>{s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
 const audioPlayerHtml=src=>'<div class="aplayer"><audio preload="metadata" src="'+src+'"></audio>'
- +'<div class="arow"><button type="button" data-ap="play" aria-label="Awaaz chalao ya roko">▶ Chalao</button>'
+ +'<div class="arow"><button type="button" class="aplay" data-ap="play" aria-label="Awaaz chalao ya roko">▶ Chalao</button>'
  +'<button type="button" data-ap="back" aria-label="10 second peeche">−10</button>'
  +'<button type="button" data-ap="fwd" aria-label="10 second aage">+10</button>'
  +'<span class="atime">0:00 / 0:00</span></div>'
@@ -392,8 +399,73 @@ async function audioPut(key,blobs){memAudio.set(key,blobs);
   const db=await idbAudio();await new Promise((ok,no)=>{const tx=db.transaction("audio","readwrite"),st=tx.objectStore("audio");st.put({at:Date.now(),parts},key);
    const all=st.getAll(),keys=st.getAllKeys();let done=0;const prune=()=>{if(++done<2)return;const rows=keys.result.map((k,i)=>[k,all.result[i]?.at||0]).sort((a,b)=>b[1]-a[1]);rows.slice(30).forEach(([k])=>st.delete(k))};
    all.onsuccess=prune;keys.onsuccess=prune;tx.oncomplete=ok;tx.onerror=()=>no(tx.error)});db.close()}catch{}}
-function stopSpeak(){job++;player.pause();window.speechSynthesis?.cancel();if(spkBtn)spkState(spkBtn,"idle",spkBtn.classList.contains("cached")?"Save hai, phir suno":"Jawab suno");spkBtn=null}
+function stopSpeak(){job++;player.pause();window.speechSynthesis?.cancel();
+ if(ttsCtl){ttsCtl.chunks.forEach(x=>URL.revokeObjectURL(x.url));ttsCtl.box.remove();ttsCtl=null}
+ if(spkBtn)spkState(spkBtn,"idle",spkBtn.classList.contains("cached")?"Save hai, phir suno":"Jawab suno");spkBtn=null}
 const plain=s=>s.replace(/```[\s\S]*?```/g," The code is shown on screen. ").replace(/\[([^\]]+)\]\([^)]+\)/g,"$1").replace(/https?:\/\/\S+/g,"").replace(/\p{Extended_Pictographic}/gu,"").replace(/[*#`>_|]/g,"").trim().slice(0,5000);
+
+// ===== Jawab ki awaaz (TTS) bada player: speaker dabate hi jawab ke neeche dikhe =====
+let ttsCtl=null;
+const ttsTotal=c=>c.chunks.reduce((sum,x)=>sum+(x.dur||0),0);
+function ttsPos(c){let sum=0;for(let i=0;i<c.idx;i++)sum+=c.chunks[i]?.dur||0;return sum+(player.currentTime||0)}
+function ttsSync(){const c=ttsCtl;if(!c)return;const tot=ttsTotal(c),pos=Math.min(ttsPos(c),tot||ttsPos(c));
+ c.time.textContent=apTime(pos)+" / "+apTime(tot)+(c.done?"":" …");
+ if(document.activeElement!==c.range&&tot)c.range.value=Math.round(pos/tot*1000);
+ c.playBtn.textContent=c.playing?"❚❚ Roko":"▶ Chalao";
+ c.status.textContent=c.note||(c.playing?"Awaaz chal rahi hai — line kheenchkar aage-peeche karo":c.chunks.length?"Ruki hai — Chalao dabao ya line aage-peeche karo":"Awaaz taiyaar ho rahi hai…")}
+function ttsPlayChunk(c,i,off=0){c.idx=i;const ch=c.chunks[i];if(!ch)return;c.started=true;
+ if(player.src!==ch.url)player.src=ch.url;
+ const go=()=>{try{player.currentTime=off}catch{}if(c.playing)player.play().catch(()=>{c.playing=false;ttsSync()});ttsSync()};
+ if(player.readyState>=1)go();else player.onloadedmetadata=()=>{player.onloadedmetadata=null;go()}}
+function ttsSeek(c,target){const tot=ttsTotal(c);if(!tot)return;target=Math.max(0,Math.min(tot-0.05,target));
+ let acc=0;for(let i=0;i<c.chunks.length;i++){const d=c.chunks[i].dur||0;
+  if(target<acc+d||i===c.chunks.length-1){const off=target-acc;
+   if(i===c.idx&&player.src===c.chunks[i].url){try{player.currentTime=off}catch{}if(c.playing)player.play().catch(()=>{})}
+   else ttsPlayChunk(c,i,off);
+   ttsSync();return}acc+=d}}
+async function ttsAddChunk(c,blob){const url=URL.createObjectURL(blob);
+ const dur=await new Promise(res=>{const a=new Audio();a.preload="metadata";
+  a.onloadedmetadata=()=>res(isFinite(a.duration)?a.duration:0);a.onerror=()=>res(0);a.src=url});
+ c.chunks.push({blob,url,dur});ttsSync();
+ if(c.waiting&&c.playing){c.waiting=false;ttsPlayChunk(c,c.chunks.length-1,0)}}
+function showTtsPlayer(btn){document.querySelectorAll(".ttsplayer").forEach(x=>x.remove());
+ const box=el("div","aplayer ttsplayer");
+ box.innerHTML='<div class="atitle">🔊 Jawab ki awaaz</div><div class="arow">'
+  +'<button type="button" class="aplay" data-tp="play" aria-label="Awaaz chalao ya roko">▶ Chalao</button>'
+  +'<button type="button" data-tp="back" aria-label="10 second peeche">−10</button>'
+  +'<button type="button" data-tp="fwd" aria-label="10 second aage">+10</button>'
+  +'<span class="atime">0:00 / 0:00</span></div>'
+  +'<input type="range" min="0" max="1000" value="0" step="1" aria-label="Awaaz aage peeche karo">'
+  +'<div class="astatus">Awaaz taiyaar ho rahi hai…</div>';
+ const anchor=btn?.closest(".acts")||btn;
+ if(anchor)anchor.after(box);else $("chat").append(box);
+ const c={box,btn,chunks:[],idx:0,playing:false,waiting:false,done:false,note:"",mobile:false,started:false,
+  playBtn:box.querySelector('[data-tp="play"]'),range:box.querySelector("input[type=range]"),
+  time:box.querySelector(".atime"),status:box.querySelector(".astatus")};
+ ttsCtl=c;
+ c.playBtn.onclick=()=>{
+  if(c.playing){c.playing=false;player.pause();window.speechSynthesis?.pause?.();spkState(btn,"idle","Awaaz phir chalao")}
+  else{c.playing=true;window.speechSynthesis?.resume?.();
+   if(!c.mobile){
+    if(c.chunks.length){
+     if(c.done&&ttsTotal(c)&&ttsPos(c)>=ttsTotal(c)-0.1)ttsPlayChunk(c,0,0);
+     else if(player.src===c.chunks[c.idx]?.url)player.play().catch(()=>{});
+     else ttsPlayChunk(c,c.idx,0);
+    }else c.waiting=true;
+   }
+   spkState(btn,"playing","Awaaz roko")}
+  ttsSync()};
+ box.querySelector('[data-tp="back"]').onclick=()=>ttsSeek(c,ttsPos(c)-10);
+ box.querySelector('[data-tp="fwd"]').onclick=()=>ttsSeek(c,ttsPos(c)+10);
+ c.range.addEventListener("input",()=>{const tot=ttsTotal(c);if(tot)ttsSeek(c,c.range.value/1000*tot)});
+ box.scrollIntoView({block:"nearest",behavior:"smooth"});
+ ttsSync();return c}
+player.addEventListener("timeupdate",()=>{if(ttsCtl&&!ttsCtl.mobile)ttsSync()});
+player.addEventListener("ended",()=>{const c=ttsCtl;if(!c||c.mobile)return;
+ if(c.idx+1<c.chunks.length)ttsPlayChunk(c,c.idx+1,0);
+ else if(!c.done){c.waiting=true;c.note="Aage ki awaaz taiyaar ho rahi hai…";ttsSync()}
+ else{c.playing=false;c.note="Awaaz khatm — Chalao dabakar phir suno, ya line peeche karo";
+  if(c.btn)spkState(c.btn,"idle",c.btn.classList.contains("cached")?"Save hai, phir suno":"Jawab suno");ttsSync()}});
 function pieces(s,n){
  const out=[];let c="";
  for(const p of s.match(/[^.!?।\n]+[.!?।\n]*|[.!?।\n]+/g)||[]){
@@ -457,44 +529,51 @@ async function synth(engine,text,btn){
 }
 const voicePick=()=>$("voice").value||"g:Sulafat";
 async function speak(text,btn){
- if(btn&&btn===spkBtn)return stopSpeak();
+ if(btn&&btn===spkBtn&&ttsCtl){ttsCtl.playBtn.click();return}
  stopSpeak();const my=job;spkBtn=btn;
  const clean=plain(text),pick=voicePick();
  if(!clean){spkBtn=null;notice("Sunane ke liye kuch nahi hai");return}
+ const ctl=showTtsPlayer(btn);ctl.playing=true;ttsSync();
  const key=await audioKey(clean,pick);if(my!==job)return;
  spkState(btn,"loading","Save ki hui awaaz dhoondh raha hai…");
  const saved=await audioGet(key);if(my!==job)return;
- if(saved){btn?.classList.add("cached");
-  for(const blob of saved){if(my!==job)return;spkState(btn,"playing","Awaaz roko (save ki hui)");try{await playBlob(blob)}catch{break}}
-  if(my===job){stopSpeak();spkState(btn,"idle","Save hai, phir suno")}return}
+ if(saved){btn?.classList.add("cached");ctl.done=true;
+  for(const blob of saved){if(my!==job)return;await ttsAddChunk(ctl,blob)}
+  if(my!==job)return;ctl.waiting=false;
+  if(ctl.playing)ttsPlayChunk(ctl,0,0);
+  spkState(btn,ctl.playing?"playing":"idle","Awaaz roko (save ki hui)");ttsSync();return}
  let chain=gem(pick)?[pick,"edge-swara","mobile"]:[pick,"mobile"];
  chain=[...new Set(chain)].filter(e=>!gem(e)||Date.now()>geminiRest);
  if(!chain.length)chain=["edge-swara","mobile"];
  // पहला टुकड़ा छोटा, ताकि आवाज़ जल्दी शुरू हो
  const first=pieces(clean,gem(chain[0])?350:500)[0]||clean;
  const list=[first,...pieces(clean.slice(first.length),gem(chain[0])?1200:500)];
- setSpk(btn,"Awaaz taiyaar ho rahi hai…");
- let e=0,pre=null;const made=[];
+ let e=0;const made=[];
  for(let i=0;i<list.length&&my===job;){
-  const engine=chain[e],label="Awaaz roko ("+(NAMES[engine]||engine)+")";
+  const engine=chain[e];
   try{
-   if(engine==="mobile"){setSpk(btn,label);await mobileSay(list[i],my)}
-   else{
-    const p=pre&&pre.i===i&&pre.e===e?pre.p:synth(engine,list[i].slice(0,1200),btn);pre=null;
-    const blob=await p;if(my!==job)return;made[i]=blob;
-    setSpk(btn,label);
-    if(i+1<list.length){const q=synth(engine,list[i+1].slice(0,1200),btn);q.catch(()=>{});pre={i:i+1,e,p:q}} // अगला टुकड़ा पहले से तैयार
-    await playBlob(blob);
-   }
+   if(engine==="mobile"){ctl.mobile=true;ctl.done=true;
+    ctl.note="Phone awaaz hai — isme line aage-peeche nahi hoti, Roko/Chalao chalega";
+    ctl.range.disabled=true;ttsSync();spkState(btn,"playing","Awaaz roko (Phone)");
+    await mobileSay(list[i],my);i++;continue}
+   const blob=await synth(engine,list[i].slice(0,1200),btn);if(my!==job)return;made[i]=blob;
+   await ttsAddChunk(ctl,blob);
+   if(i===0&&ctl.playing&&!ctl.started){ttsPlayChunk(ctl,0,0);
+    spkState(btn,"playing","Awaaz roko ("+(NAMES[engine]||engine)+")")}
    i++;
   }catch(err){
-   if(my!==job)return;pre=null;
-   if(++e>=chain.length){stopSpeak();spkState(btn,"idle","Awaaz nahi chali, phir dabao");notice("Awaaz nahi ban payi, phir dabao");return}
+   if(my!==job)return;
+   if(++e>=chain.length){ctl.done=true;ctl.playing=false;
+    ctl.note="Awaaz nahi ban payi — speaker phir dabao";ttsSync();
+    spkState(btn,"idle","Awaaz nahi chali, phir dabao");notice("Awaaz nahi ban payi, phir dabao");
+    spkBtn=null;return}
   }
  }
- if(my===job){const full=made.length===list.length&&made.every(Boolean);
-  if(full){await audioPut(key,made);btn?.classList.add("cached")}
-  stopSpeak();if(full)spkState(btn,"idle","Save hai, phir suno")}
+ if(my===job){ctl.done=true;if(!ctl.mobile)ctl.note="";ttsSync();
+  if(ctl.mobile){ctl.playing=false;ctl.note="Phone awaaz khatm — phir sunne ke liye speaker dabao";ttsSync();
+   spkState(btn,"idle","Jawab suno")}
+  const full=made.length===list.length&&made.every(Boolean);
+  if(full){await audioPut(key,made);btn?.classList.add("cached")}}
 }
 const ICON={speak:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4z"/><path d="M16.5 9a4 4 0 010 6"/></svg>',
 copy:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/></svg>',
