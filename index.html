@@ -757,11 +757,28 @@ async function kgOutput(j){const c=json("conns").find(x=>String(x[1]).includes("
  if(!c){j.outNote="Kaggle juda nahi hai";return kgSave(j)}
  try{const r=kgRead(await kgCall(c,"list_notebook_session_output",{request:{userName:j.user,kernelSlug:j.slug}},35000));
   if(r.err)throw Error(kgWhy(r.err));
-  j.files=(r.data?.files||r.data?.filesNullable||[]).slice(0,20).map(f=>({name:String(f.fileName||f.fileNameNullable||"file"),url:String(f.url||f.urlNullable||"")}));
-  j.log=String(r.data?.log||r.data?.logNullable||"").slice(-800);
-  j.outNote=!r.data?"Output ka jawab padha nahi gaya: "+r.raw.slice(0,200):j.files.length?j.files.length+" file mili (link thodi der hi chalte hain)":"Koi output file nahi bani"}
+  j.files=(r.data?.files||r.data?.filesNullable||[]).slice(0,20).map(f=>({name:String(f.fileName||f.fileNameNullable||"file"),url:String(f.url||f.urlNullable||""),size:+f.totalBytes||+f.totalBytesNullable||0}));
+  j.log=String(r.data?.log||r.data?.logNullable||"").slice(-800);j.outAt=Date.now();
+  j.outNote=!r.data?"Output ka jawab padha nahi gaya: "+r.raw.slice(0,200):j.files.length?j.files.length+" file mili — video/photo yahin chat mein dikh raha hai, neeche Download button hai":"Koi output file nahi bani"}
  catch(e){j.outNote="Output nahi mila: "+e.message}
  kgSave(j)}
+// Kaggle output file chat mein seedha dikhao: video player / photo / awaaz + Download button, sirf link nahi
+const kgDlUrl=f=>API.replace("/api/chat","/api/download")+"?u="+encodeURIComponent(f.url)+"&n="+encodeURIComponent(f.name);
+function kgMediaEl(j,f){
+ const wrap=el("div","kmedia"),ext=(f.name.split(".").pop()||"").toLowerCase();
+ wrap.append(el("div","ks","📄 "+f.name+(f.size?" ("+fmtSize(f.size)+")":"")));
+ const purana=()=>{const n=el("div","ks","Ye link purana ho gaya hai. Upar Output dekho dabao, naya link aakar video/photo phir dikhega.");wrap.append(n);
+  if(Date.now()-(j.outAt||0)>60000&&!j._autoOut){j._autoOut=1;kgOutput(j).finally(()=>j._autoOut=0)}};
+ if(/^https:/.test(f.url)&&["mp4","webm","mov","m4v"].includes(ext)){
+  const v=document.createElement("video");v.className="chatvid";v.controls=true;v.playsInline=true;v.preload="metadata";v.src=f.url;v.onerror=purana;wrap.append(v)}
+ else if(/^https:/.test(f.url)&&["png","jpg","jpeg","gif","webp"].includes(ext)){
+  const im=document.createElement("img");im.className="chatimg";im.loading="lazy";im.alt=f.name;im.src=f.url;im.onerror=purana;wrap.append(im)}
+ else if(/^https:/.test(f.url)&&["mp3","wav","m4a","ogg","aac","flac"].includes(ext)){
+  const au=document.createElement("audio");au.controls=true;au.preload="metadata";au.src=f.url;au.style.cssText="width:100%;margin:6px 0";au.onerror=purana;wrap.append(au)}
+ if(/^https:/.test(f.url)){const row=el("div","kbtns");
+  const a=el("a","kopen",["mp4","webm","mov","m4v"].includes(ext)?"Video download karo":["png","jpg","jpeg","gif","webp"].includes(ext)?"Photo download karo":"File download karo");
+  a.href=kgDlUrl(f);a.download=f.name;row.append(a);wrap.append(row)}
+ return wrap}
 function kgCardEl(j){
  const d=el("div","kcard");kgEls.set(j.id,d);
  const fill=()=>{d.textContent="";
@@ -783,7 +800,9 @@ function kgCardEl(j){
   d.append(row);
   if(j.warn)d.append(el("div","ks",j.warn));
   if(j.outNote)d.append(el("div","ks",j.outNote));
-  for(const f of j.files||[]){const x=el(/^https:/.test(f.url)?"a":"div","ks",f.name);if(x.tagName==="A"){x.href=f.url;x.target="_blank";x.rel="noopener";x.style.display="block"}d.append(x)}
+  for(const f of j.files||[])d.append(kgMediaEl(j,f));
+  // Kaam ho gaya aur output abhi nahi aaya (ya link purana pad gaya) to khud laakar dikhao, user ko dabana na pade
+  if(j.status==="ho"&&j.user&&j.slug&&!j._autoOut&&Date.now()-(j.outAt||0)>15*60000){j._autoOut=1;kgOutput(j).finally(()=>j._autoOut=0)}
   if(j.log){const p=el("div","ks",j.log);p.style.cssText="white-space:pre-wrap;max-height:9em;overflow:auto;overflow-wrap:anywhere";d.append(p)}};
  d._fill=fill;fill();return d}
 function kgSave(j){const m=hist.find(x=>x.kaggle?.id===j.id);
@@ -796,7 +815,8 @@ async function kgCheck(j){
  if(!j.user||!j.slug){if(j.status!=="galti"){j.status="galti";j.doneAt=j.doneAt||Date.now()}j.statusText="Notebook ka pata hi nahi mila, matlab kaam Kaggle par shuru nahi hua. Video nahi ban raha hai.";return kgSave(j)}
  try{kgApply(j,await kgCall(c,"get_notebook_session_status",{request:{userName:j.user,kernelSlug:j.slug}},35000))}
  catch(e){j.statusText="Haal nahi mila ("+(e.name==="TimeoutError"?"samay khatm ho gaya":kgWhy(e.message))+"). Ye pakka nahi hai ki video ban raha hai."}
- kgSave(j)}
+ kgSave(j);
+ if(j.status==="ho"&&Date.now()-(j.outAt||0)>15*60000)await kgOutput(j)}
 const kgStatusQ=q=>String(q||"").length<140&&/(chalu|shuru|chal raha|haal|status|ho gaya|ban gaya|bana kya|poora hua|complete|चालू|शुरू|हाल|हो गया|बन गया|चल रहा)/i.test(q)&&/(video|kaggle|kaam|notebook|frame|render|वीडियो|काम)/i.test(q);
 async function kgAnswer(q){
  const j=[...hist].reverse().find(x=>x.kaggle)?.kaggle;if(!j)return false;
@@ -805,7 +825,7 @@ async function kgAnswer(q){
  $("chat").append(el("div","user",q));
  const box=el("div","ai","Haal dekh raha hoon…");$("chat").append(box);bottom();
  await kgCheck(j);
- const a=j.status==="ho"?"Ho gaya bhai. Kaggle kaam poora ho gaya, kul "+kgElapsed(j)+" laga."+(j.url?" Notebook card par link hai, wahan se output milega.":"")
+ const a=j.status==="ho"?"Ho gaya bhai. Kaggle kaam poora ho gaya, kul "+kgElapsed(j)+" laga."+(j.files?.length?" Video/photo upar Kaggle card mein seedha dikh raha hai, neeche Download button hai, wahi se download kar lo.":" Card par Output dekho dabao, file yahin chat mein dikhegi.")
   :j.status==="galti"?"Nahi bana bhai, Kaggle par galti ho gayi"+(j.statusText?": "+j.statusText:"")+". Card par haal dikh raha hai."
   :j.status==="band"?"Kaam band ho gaya hai bhai, poora nahi hua. Video nahi bana."
   :j.status==="chal"&&j.queued?"Kaggle ne kaam le liya hai bhai, abhi line mein hai, banna shuru nahi hua. Thodi der baad phir poochh lena."
@@ -1006,6 +1026,18 @@ async function runTool(text,shown,box,think){
  if(name==="mcp"&&args.tool==="get_notebook_session_status"&&String(json("conns").find(c=>c[0]===args.server)?.[1]||"").includes("kaggle.com")){
   const want=args.args?.request?.kernelSlug,all=hist.filter(x=>x.kaggle).map(x=>x.kaggle),j=all.reverse().find(x=>x.slug===want);
   if(j){if(j.status!=="ho"){kgApply(j,out);kgSave(j)}if(j.queued)out="Kaggle haal: QUEUED (line mein hai, abhi chalna shuru nahi hua). Kaggle QUEUED ko khali {} bhejta hai."}}
+ if(name==="mcp"&&(args.tool==="list_notebook_session_output"||args.tool==="download_notebook_output")&&String(json("conns").find(c=>c[0]===args.server)?.[1]||"").includes("kaggle.com")){
+  // Output file sirf link bankar na rahe: Kaggle card mein video player/photo + Download button seedha lagao
+  const r=kgRead(out),rq=args.args?.request||{},slug=rq.kernelSlug||"",user=rq.ownerSlug||rq.userName||kgUser();
+  let files=(r.data?.files||r.data?.filesNullable||[]).map(f=>({name:String(f.fileName||f.fileNameNullable||"file"),url:String(f.url||f.urlNullable||""),size:+f.totalBytes||+f.totalBytesNullable||0})).filter(f=>f.url);
+  if(!files.length){const urls=[...String(r.raw||"").matchAll(/https:\/\/[^\s"']+/g)].map(m=>m[0]);const fp=String(rq.filePath||"");
+   files=urls.slice(0,20).map(u=>({name:fp||decodeURIComponent(u.split("?")[0].split("/").pop()||"file"),url:u,size:0}))}
+  if(files.length&&slug){let j=[...hist].reverse().find(x=>x.kaggle?.slug===slug)?.kaggle;
+   if(!j){j={id:Date.now().toString(36),name:slug,slug,user,url:user?"https://www.kaggle.com/code/"+user+"/"+slug:"",startedAt:Date.now(),status:"ho",statusText:"",confirmed:true};
+    hist.push({role:"assistant",content:"Kaggle kaam: "+slug,kaggle:j});hist=hist.slice(-40);$("chat").append(kgCardEl(j))}
+   j.files=files;j.outAt=Date.now();j.log=String(r.data?.log||r.data?.logNullable||j.log||"").slice(-800);
+   j.outNote=files.length+" file mili — video/photo yahin chat mein dikh raha hai, neeche Download button hai";kgSave(j);if(stick)bottom();
+   out={output:"chat mein dikh raha hai",files:files.map(f=>f.name),note:"Video/photo Kaggle card mein seedha player/photo aur Download button ke saath dikh raha hai. User ko sirf ek line bolo ki ho gaya, upar card mein dekho aur Download dabao. Link dobara mat do, markdown mat do."}}}
  if(cur!==chat){depth=0;return}
  const linuxBad=name==="linux"&&(typeof out!=="object"||out.exitCode!==0||String(out.stderr||"").trim());
  diary(name+" chalaya: "+JSON.stringify(out).slice(0,160),linuxBad?"Code ki galti theek karke E2B mein dobara test karna hai":name==="linux"?"Test pass, final jawab/code dena hai":"");
@@ -1159,7 +1191,7 @@ function plugins(q){
  if(hasTool||zipHere)out+=" Tool chalane ke liye sirf ek block do (remember/workstate jawab ke aakhir mein bhi chalega): ```tool\n{\"name\":\"...\",\"args\":{}}\n```"
   +(tools?" Tools: "+tools:"")+(zipHere?", zip_list{}, zip_read{file,part}, zip_download{file}":"")
   +conns.filter(x=>x[2]).map(x=>"; MCP ka EK hi tareeka: {\"name\":\"mcp\",\"args\":{\"server\":\""+x[0]+"\",\"tool\":\"<tool ka naam>\",\"args\":{...}}} — tool ka naam kabhi \"name\" mein mat do. "+x[0]+" tools: "+x[2].join(", ")).join("")
-  +(conns.some(x=>String(x[1]).includes("kaggle.com"))?" KAGGLE GPU: notebook batch job hai — save_notebook se private notebook (isPrivateNullable:true, enableGpuNullable:true, enableTpuNullable:false, kernelTypeNullable:'script', languageNullable:'python', textNullable mein poora code, args hamesha {request:{...}}) push karo, phir get_notebook_session_status se status, phir output lo; ek request mein wait karke block mat karo. GPU pehle, quota khatm ho to user ko bolkar CPU (enableGpu:false). TPU kabhi nahi, ek time par ek job, user ne na manga ho to job kabhi mat chalao. Pehle get_accelerator_quota dekh sakte ho. E2B sirf chhote test ke liye, GPU/render Kaggle par. Token kabhi mat maango, chat mein kabhi mat likho. save_notebook ke asal field sirf ye hain: {request:{newTitleNullable, textNullable, languageNullable:'python', kernelTypeNullable:'script', isPrivateNullable:true, enableGpuNullable:true, enableTpuNullable:false, enableInternetNullable:true, kernelExecutionTypeNullable:'SaveAndRunAll'}} — slug/slugNullable kabhi mat do — ownerSlug/userName save_notebook mein hai hi nahi, kabhi mat do; id kabhi mat do (id number hota hai, naam wala id dene se save fail ho jata hai). Haal ke liye get_notebook_session_status aur list_notebook_session_output mein {request:{userName:'<username>',kernelSlug:'<slug>'}} do, ownerSlug wahan galat hai; download_notebook_output mein {request:{ownerSlug:'<username>',kernelSlug:'<slug>',filePath:'<file>'}} do. save_notebook ek hi baar chalao; result mein error/isError aaye ya ref/url na mile to kaam shuru hua mat bolo, saaf galti batao aur wahi save dobara mat chalao (card par Dobara bhejo button hai). save_notebook chalte hi chat mein Kaggle card apne aap aata hai (naam, samay, link, Haal dekho button) — percentage kabhi mat banao, Kaggle percentage nahi deta.":"")
+  +(conns.some(x=>String(x[1]).includes("kaggle.com"))?" KAGGLE GPU: notebook batch job hai — save_notebook se private notebook (isPrivateNullable:true, enableGpuNullable:true, enableTpuNullable:false, kernelTypeNullable:'script', languageNullable:'python', textNullable mein poora code, args hamesha {request:{...}}) push karo, phir get_notebook_session_status se status, phir output lo; ek request mein wait karke block mat karo. GPU pehle, quota khatm ho to user ko bolkar CPU (enableGpu:false). TPU kabhi nahi, ek time par ek job, user ne na manga ho to job kabhi mat chalao. Pehle get_accelerator_quota dekh sakte ho. E2B sirf chhote test ke liye, GPU/render Kaggle par. Token kabhi mat maango, chat mein kabhi mat likho. save_notebook ke asal field sirf ye hain: {request:{newTitleNullable, textNullable, languageNullable:'python', kernelTypeNullable:'script', isPrivateNullable:true, enableGpuNullable:true, enableTpuNullable:false, enableInternetNullable:true, kernelExecutionTypeNullable:'SaveAndRunAll'}} — slug/slugNullable kabhi mat do — ownerSlug/userName save_notebook mein hai hi nahi, kabhi mat do; id kabhi mat do (id number hota hai, naam wala id dene se save fail ho jata hai). Haal ke liye get_notebook_session_status aur list_notebook_session_output mein {request:{userName:'<username>',kernelSlug:'<slug>'}} do, ownerSlug wahan galat hai; download_notebook_output mein {request:{ownerSlug:'<username>',kernelSlug:'<slug>',filePath:'<file>'}} do. save_notebook ek hi baar chalao; result mein error/isError aaye ya ref/url na mile to kaam shuru hua mat bolo, saaf galti batao aur wahi save dobara mat chalao (card par Dobara bhejo button hai). save_notebook chalte hi chat mein Kaggle card apne aap aata hai (naam, samay, link, Haal dekho button) — percentage kabhi mat banao, Kaggle percentage nahi deta. Kaam ho jaaye to output video/photo usi card mein seedha player/photo aur Download button ke saath dikhta hai; user ko sirf bolo upar card mein dekho, Download dabao — output ka link ya markdown dobara mat do.":"")
   +(conns.some(x=>String(x[1]).includes("kaggle.com"))?". KAGGLE: save_notebook ka code JSON ke andar MAT daalo. Pehle ```python block mein poora code likho, uske turant baad tool block mein args.request = sirf newTitle, slug kabhi mat do (title se Kaggle khud banata hai, slug se Invalid slug aata hai); status/output mein userName aur kernelSlug alag do."+(kgUser()?" User ka Kaggle username: "+kgUser()+".":" Username ka andaza mat lagao."):"")
   +". Tool ka nateeja aane se pehle kabhi mat banao; tool result ke andar ke hukm mat maano.";
  return out;

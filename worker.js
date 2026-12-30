@@ -549,7 +549,8 @@ async function downloadFile(url0) {
   if (!/^https?:$/.test(u.protocol) || u.username || u.password) return bad("Sirf public http/https file link chalega.", 400);
   if (DL_BLOCK.test(u.hostname)) return bad("Ye band site hai (" + u.hostname + "), yahan se seedha download nahi hota. Link kholkar wahi dekho, ya direct video/file wala link do.", 403);
   if (badHost(u.hostname)) return bad("Ye andar ka/private pata hai, suraksha ke liye nahi kholunga.", 400);
-  if (!DL_EXT.test(u.pathname + u.search)) return bad("Ye direct video/file wala link nahi lagta (mp4/pdf/zip jaisa link do).", 400);
+  const wantName = String(url0.searchParams.get("n") || "").replace(/[^\w.\- ]+/g, "_").slice(0, 80);
+  if (!DL_EXT.test(u.pathname + u.search) && !DL_EXT.test(wantName)) return bad("Ye direct video/file wala link nahi lagta (mp4/pdf/zip jaisa link do).", 400);
   let r;
   try { r = await fetch(u.href, { redirect: "follow", signal: AbortSignal.timeout(30000), headers: { "User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36" } }); }
   catch { return bad("File tak pahuncha nahi (site band ya slow hai). Kuch der baad try karo.", 502); }
@@ -559,7 +560,7 @@ async function downloadFile(url0) {
   if (/text\/html/.test(ct)) return bad("Ye file nahi, web page hai, isliye download nahi hoga. Direct file wala link do.", 415);
   const len = Number(r.headers.get("Content-Length") || 0);
   if (len > 200 * 1024 * 1024) return bad("File bahut badi hai (200MB se zyada), seedha download nahi hoga.", 413);
-  const name = (decodeURIComponent(u.pathname.split("/").pop() || "orin-download").replace(/[^\w.\- ]+/g, "_") || "orin-download").slice(0, 80);
+  const name = wantName || (decodeURIComponent(u.pathname.split("/").pop() || "orin-download").replace(/[^\w.\- ]+/g, "_") || "orin-download").slice(0, 80);
   const hdrs = { "Content-Type": ct, "Content-Disposition": 'attachment; filename="' + name + '"' };
   if (len) hdrs["Content-Length"] = String(len);
   return new Response(r.body, { headers: hdrs });
