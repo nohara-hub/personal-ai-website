@@ -1,3 +1,13 @@
+# Orin v107 — Requesty provider (2027-01-01)
+
+- Added Requesty (OpenAI-compatible, https://router.requesty.ai/v1) to worker PROVIDERS + index P selector + Settings key (key_requesty, same-ID sync via existing key_* rule) + Cloudflare secret REQUESTY_API_KEY support (env first, user key fallback, same as NVIDIA/Cohere).
+- Free models verified from live /v1/models (price 0, tool calling): google/gemma-4-31b-it (vision), nvidia/nemotron-3-ultra-550b-a55b, nvidia/nemotron-3.5-lightning-30b-a3b, nvidia/nemotron-3-nano-omni-30b-a3b-reasoning. Free limit reported 200/day, no card.
+- Auto fallback includes Requesty (worker PROVIDERS order + bada rank + client Auto via P); TOOL_SUPPORT includes requesty; CSP connect-src adds router.requesty.ai; honest no-key error message.
+- English UI (lang=en), key sync/security guards unchanged. sw.js orin-v107. Rollback: v106 d9bbbba2.
+- NOT tested: real Requesty key chat (owner pastes key in Settings), phone close/reopen.
+
+---
+
 # Orin — v106 Fix-All Report (2026-12-31)
 
 ## Base & Version

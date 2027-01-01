@@ -37,6 +37,7 @@ const PROVIDERS = [
   ["nvidia", "NVIDIA_API_KEY", "https://integrate.api.nvidia.com/v1", ["nvidia/nemotron-3.5-lightning-30b-a3b"]],
   ["mistral", "MISTRAL_API_KEY", "https://api.mistral.ai/v1", ["mistral-small-latest"]],
   ["openrouter", "OPENROUTER_API_KEY", "https://openrouter.ai/api/v1", ["openrouter/free"]],
+  ["requesty", "REQUESTY_API_KEY", "https://router.requesty.ai/v1", ["google/gemma-4-31b-it","nvidia/nemotron-3-ultra-550b-a55b","nvidia/nemotron-3.5-lightning-30b-a3b","nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"]], // free models, key Settings ya Cloudflare secret REQUESTY_API_KEY
   ["cerebras", "CEREBRAS_API_KEY", "https://api.cerebras.ai/v1", ["qwen-3.8-27b", "gpt-oss-120b"]],
   ["cloudflare", "AI", "", ["@cf/meta/llama-3.1-8b-instruct-fast"]],
 ];
@@ -73,7 +74,7 @@ function recordMetric(ev) {
   console.log(JSON.stringify({ ev: "chat", mode: ev.mode, ok: ev.ok, provider: ev.provider || null, model: ev.model || null, status: ev.status, fallbacks: ev.fallbacks || 0, latencyMs: ev.latencyMs || 0, nativeTools: !!ev.nativeTools, toolCalls: ev.toolCalls || 0 }));
 }
 
-const TOOL_SUPPORT = new Set(["gemini", "groq", "cerebras", "mistral", "openrouter", "zai", "cohere", "nvidia"]);
+const TOOL_SUPPORT = new Set(["gemini", "groq", "cerebras", "mistral", "openrouter", "requesty", "zai", "cohere", "nvidia"]);
 const NATIVE_TOOLS = [
   { name: "linux", description: "Run Python, JS, or Bash code/commands on E2B Linux sandbox (CPU-only).", props: { code: ["string", "Source code"], command: ["string", "Single-line shell command"], lang: ["string", "python | javascript | bash"] } },
   { name: "remember", description: "Save a durable user fact (never secrets).", props: { fact: ["string", "Short fact to remember"] }, req: ["fact"] },
@@ -443,7 +444,7 @@ export default {
       const hasFile = messages.some(m => m.role === "user" && m.file);
       const bigFirst = hasFile
         ? [["gemini","gemini-3.8-flash"],["gemini","gemini-flash-latest"],["gemini","gemini-2.5-flash"],["kilo","nvidia/nemotron-3.5-super-vl:free"],["groq","qwen/qwen3.8-27b"],["groq","openai/gpt-oss-120b"]]
-        : [["groq","qwen/qwen3.8-27b"],["groq","openai/gpt-oss-120b"],["gemini","gemini-3.8-flash"],["gemini","gemini-flash-latest"],["gemini","gemini-2.5-flash"],["cerebras","qwen-3.8-27b"],["cerebras","gpt-oss-120b"],["zai","glm-4.7-flash"],["kilo","kilo-auto/free"],["cohere","command-a-03-25"],["mistral","mistral-small-latest"],["openrouter","openrouter/free"],["nvidia","nvidia/nemotron-3.5-lightning-30b-a3b"]];
+        : [["groq","qwen/qwen3.8-27b"],["groq","openai/gpt-oss-120b"],["gemini","gemini-3.8-flash"],["gemini","gemini-flash-latest"],["gemini","gemini-2.5-flash"],["cerebras","qwen-3.8-27b"],["cerebras","gpt-oss-120b"],["zai","glm-4.7-flash"],["kilo","kilo-auto/free"],["cohere","command-a-03-25"],["mistral","mistral-small-latest"],["openrouter","openrouter/free"],["requesty","google/gemma-4-31b-it"],["nvidia","nvidia/nemotron-3.5-lightning-30b-a3b"]];
       const seen = new Set(bigFirst.map(x => x.join("|")));
       attempts = flat([...bigFirst, ...PROVIDERS.flatMap(([id,,,models]) => models.map(model => [id, model])).filter(x => !seen.has(x.join("|")))]);
     } else attempts = PROVIDERS.flatMap(([id, k, b, models]) => models.map(model => [id, k, b, model]));
@@ -452,7 +453,7 @@ export default {
      const deadProv = new Set();
      for (const [id, keyName, base, model] of attempts) {
       if (deadProv.has(id)) continue;
-      const key = keyName ? (env[keyName] || ((id === "nvidia" || id === "cohere") ? userKey : "")) : "";
+      const key = keyName ? (env[keyName] || ((id === "nvidia" || id === "cohere" || id === "requesty") ? userKey : "")) : "";
       if (keyName && !key) { if (only) last = id + " has no API key configured on server"; continue; }
       if (!only && pass === 0 && cool.get(id) > Date.now()) { last = id + " rate-limited (skip)"; skippedCool = true; continue; }
       {
@@ -553,6 +554,7 @@ export default {
     recordMetric({ mode: srvMode || "linux-off", ok: false, provider: only || null, model: onlyModel || null, status: 502, fallbacks: fallbackCount, latencyMs: Date.now() - chatStart, nativeTools: useNativeBase, toolCalls: 0 });
     if (only === "cohere" && !env.COHERE_API_KEY && !userKey) return fail("Cohere requires an API key. Add your free Cohere key in General > Manage API keys (dashboard.cohere.com), or switch to Auto / Kilo (free).", 502);
     if (only === "nvidia" && !env.NVIDIA_API_KEY && !userKey) return fail("NVIDIA requires an API key. Add your free NVIDIA key in General > Manage API keys (build.nvidia.com), or switch to Auto / Kilo (free).", 502);
+    if (only === "requesty" && !env.REQUESTY_API_KEY && !userKey) return fail("Requesty requires an API key. Add your free Requesty key in General > Manage API keys (app.requesty.ai), or switch to Auto / Kilo (free).", 502);
     return fail("No response received (" + last + "). Try another model or retry shortly.", 502);
   },
 };

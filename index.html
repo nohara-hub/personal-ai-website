@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; worker-src 'self' blob:; img-src 'self' blob: data: https://www.google.com https://*.gstatic.com https://image.pollinations.ai; media-src 'self' blob: https:; frame-src 'self' blob: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://cdn.jsdelivr.net blob: 'wasm-unsafe-eval'; connect-src 'self' blob: https://geocoding-api.open-meteo.com https://api.open-meteo.com https://hi.wikipedia.org https://en.wikipedia.org https://raw.githubusercontent.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://personal-ai-website.godanimeindian.workers.dev https://api.z.ai https://api.siliconflow.com https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.mistral.ai https://api.cerebras.ai https://api.kilo.ai https://integrate.api.nvidia.com https://api.cohere.com https://router.huggingface.co https://btokxysmxvjsibprfjyi.supabase.co https://api.github.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; worker-src 'self' blob:; img-src 'self' blob: data: https://www.google.com https://*.gstatic.com https://image.pollinations.ai; media-src 'self' blob: https:; frame-src 'self' blob: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://cdn.jsdelivr.net blob: 'wasm-unsafe-eval'; connect-src 'self' blob: https://geocoding-api.open-meteo.com https://api.open-meteo.com https://hi.wikipedia.org https://en.wikipedia.org https://raw.githubusercontent.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://personal-ai-website.godanimeindian.workers.dev https://api.z.ai https://api.siliconflow.com https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://router.requesty.ai https://api.mistral.ai https://api.cerebras.ai https://api.kilo.ai https://integrate.api.nvidia.com https://api.cohere.com https://router.huggingface.co https://btokxysmxvjsibprfjyi.supabase.co https://api.github.com">
 <script type="importmap">{"imports":{"onnxruntime-web/wasm":"https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/esm/ort.wasm.min.js"}}</script>
 <script>{const h=new URLSearchParams(location.hash.slice(1));
 if(h.get("ghtoken")){const tk=h.get("ghtoken");history.replaceState(null,"",location.pathname+location.search); // token URL se turant saaf
@@ -204,6 +204,7 @@ const P = {
  groq:{n:"Groq",u:"https://api.groq.com/openai/v1/chat/completions",k:"https://console.groq.com/keys",m:["qwen/qwen3.8-27b","openai/gpt-oss-120b","openai/gpt-oss-20b"],x:m=>m.startsWith("qwen")?R:{[G]:"medium"}},
  mistral:{n:"Mistral",u:"https://api.mistral.ai/v1/chat/completions",k:"https://console.mistral.ai/api-keys",m:["mistral-small-latest"],x:{[G]:"high"}},
  openrouter:{n:"OpenRouter",u:"https://openrouter.ai/api/v1/chat/completions",k:"https://openrouter.ai/keys",m:["openrouter/free"],x:{reasoning:{enabled:true}}},
+ requesty:{n:"Requesty (free)",u:"https://router.requesty.ai/v1/chat/completions",k:"https://app.requesty.ai/api-keys",m:["google/gemma-4-31b-it","nvidia/nemotron-3-ultra-550b-a55b","nvidia/nemotron-3.5-lightning-30b-a3b","nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"]},
  cerebras:{n:"Cerebras",u:"https://api.cerebras.ai/v1/chat/completions",k:"https://cloud.cerebras.ai",m:["qwen-3.8-27b","gpt-oss-120b"],x:R},
  zai:{n:"GLM Z.ai",u:"https://api.z.ai/api/paas/v4/chat/completions",k:"https://z.ai/manage-apikey/apikey-list",m:["glm-4.7-flash","glm-4.5-flash"],x:{thinking:{type:"enabled"}}},
  kilo:{n:"Kilo (free)",u:"https://api.kilo.ai/api/gateway/chat/completions",k:"",m:["kilo-auto/free","nvidia/nemotron-3.5-super-vl:free"]},
@@ -1309,12 +1310,12 @@ async function send(toolQ,note){
  if(sentFile?.zipData){const zd=sentFile.zipData;zd.saveKey=cur.length===36?cur:"last";zipMem.set(zd.saveKey,zd);zipMem.set("last",zd);window.__zipInfo={name:zd.name,count:zd.count,small:zd.small};if(zd.bg?.running)notice("ZIP sent. Full files are saving in the background ("+zd.bg.pct+"%); if the AI needs a file it can extract it immediately",6000);else zipSave(zd.saveKey,zd)}
  if(sentFile){pendingFile=null;hideAttachCard();$("file").value="";$("box").placeholder="Type a message…"}
  const first=$("pick").value,manual=get("pickModel");
- const SERVER=["gemini","groq","zai","kilo","nvidia","cohere","openrouter","mistral","cerebras","cloudflare"];
+ const SERVER=["gemini","groq","zai","kilo","nvidia","cohere","openrouter","requesty","mistral","cerebras","cloudflare"];
  let tries,error="";
  if(manual){const[id,model]=manual.split("|");tries=goodKey(id)?[[id,model],...(SERVER.includes(id)?[["server",id,model]]:[])]:[["server",id,model]]}
  else if(first==="auto"){tries=[...Object.keys(P).filter(i=>goodKey(i)).flatMap(i=>P[i].m.map(m=>[i,m]))];const cu=JSON.parse(get("customAI","{}"));if(get("key_custom")&&cu.u&&cu.m)tries.push(["custom",cu.m]);tries.push(["free"]);
   // Bada/coding sawal: bada model aage (Groq Qwen/GPT-OSS, Gemini bada), halka peeche. Chhota sawal: purana halka-first order.
-  if(!light&&badaSawalQ(q,hidden,sentFile)){const rank={"groq|qwen/qwen3.8-27b":0,"groq|openai/gpt-oss-120b":1,"gemini|gemini-3.8-flash":2,"gemini|gemini-flash-latest":3,"gemini|gemini-2.5-flash":4,"cerebras|qwen-3.8-27b":5,"cerebras|gpt-oss-120b":6,"hf|openai/gpt-oss-120b":7,"zai|glm-4.7-flash":8,"kilo|kilo-auto/free":9,"cohere|command-a-03-25":10,"mistral|mistral-small-latest":11,"openrouter|openrouter/free":12,"nvidia|nvidia/nemotron-3.5-lightning-30b-a3b":13};
+  if(!light&&badaSawalQ(q,hidden,sentFile)){const rank={"groq|qwen/qwen3.8-27b":0,"groq|openai/gpt-oss-120b":1,"gemini|gemini-3.8-flash":2,"gemini|gemini-flash-latest":3,"gemini|gemini-2.5-flash":4,"cerebras|qwen-3.8-27b":5,"cerebras|gpt-oss-120b":6,"hf|openai/gpt-oss-120b":7,"zai|glm-4.7-flash":8,"kilo|kilo-auto/free":9,"cohere|command-a-03-25":10,"mistral|mistral-small-latest":11,"openrouter|openrouter/free":12,"requesty|google/gemma-4-31b-it":13,"nvidia|nvidia/nemotron-3.5-lightning-30b-a3b":13};
    if(sentFile){rank["gemini|gemini-3.8-flash"]=-4;rank["gemini|gemini-flash-latest"]=-3;rank["gemini|gemini-2.5-flash"]=-2;rank["kilo|nvidia/nemotron-3.5-super-vl:free"]=-1}
    tries=tries.map((t,i)=>[t,i]).sort((a,b)=>((rank[a[0][0]+"|"+a[0][1]]??50)-(rank[b[0][0]+"|"+b[0][1]]??50))||a[1]-b[1]).map(x=>x[0])}}
  else if(first==="free")tries=[["free"]];
@@ -1329,7 +1330,7 @@ async function send(toolQ,note){
  for(const[id,model,model2]of tries){
   if(dead.has(id)||dead.has(ck(id,model)))continue;
   try{
-   const r=(id==="free"||id==="server")?await fetch(API,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:msgs,web:$("plugweb").checked,mode:srvMode,summary:rollingSum||"",context:light?"":srvCtx,kb:kbVal,instruction:$("custom").value.trim(),nativeTools:!light&&depth<6,...(id==="server"&&{provider:model,...(model2&&{model:model2})}),...((((id==="server"&&(model==="nvidia"||model==="cohere"))&&goodKey(model))?{userKey:get("key_"+model)}:(id==="free"&&first==="auto"&&!manual&&goodKey("nvidia"))?{userKey:get("key_nvidia")}:{}))})}):await direct(id,model,msgs,ctl.signal);
+   const r=(id==="free"||id==="server")?await fetch(API,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:msgs,web:$("plugweb").checked,mode:srvMode,summary:rollingSum||"",context:light?"":srvCtx,kb:kbVal,instruction:$("custom").value.trim(),nativeTools:!light&&depth<6,...(id==="server"&&{provider:model,...(model2&&{model:model2})}),...((((id==="server"&&(model==="nvidia"||model==="cohere"||model==="requesty"))&&goodKey(model))?{userKey:get("key_"+model)}:(id==="free"&&first==="auto"&&!manual&&goodKey("nvidia"))?{userKey:get("key_nvidia")}:{}))})}):await direct(id,model,msgs,ctl.signal);
    if(!r.ok){const d=await r.json().catch(()=>({}));error=(((id==="free"||id==="server")&&d.error))||(id==="free"?"Free":id==="server"?(P[model]?.n||"Server"):id==="custom"?(JSON.parse(get("customAI","{}")).n||"Custom AI"):P[id].n)+": "+why(r.status);
     if([401,402,403,429].includes(r.status)){const who=ck(id,model);dead.add(who);if(first==="auto"&&!manual&&id!=="free"&&!(id==="server"&&r.status!==429)){cool[who]=Date.now()+(r.status===429?120000:180000);coolSave()}}
     continue}
@@ -1514,7 +1515,8 @@ for(const[id,p]of Object.entries(P)){
    :id==="hf"?`<p class="note">Note: HuggingFace ki free limit chhoti hai, jaldi khatm ho sakti hai.</p>`
    :id==="nvidia"?`<p class="note">Note: NVIDIA ke liye apni free key yahan lagao (upar wale link build.nvidia.com se milegi). Key na ho to NVIDIA nahi chalega — tab Auto ya Kilo (free) use karo.</p>`
    :id==="kilo"?`<p class="note">Note: Kilo bilkul free hai, key nahi chahiye. Upar Kilo (free) chuno ya Auto mein bhi ye chalega.</p>`
-   :id==="cohere"?`<p class="note">Note: Cohere ke liye apni free key yahan lagao (dashboard.cohere.com se milegi). Key na ho to Cohere nahi chalega — tab Auto ya Kilo (free) use karo.</p>`:"");
+   :id==="cohere"?`<p class="note">Note: Cohere ke liye apni free key yahan lagao (dashboard.cohere.com se milegi). Key na ho to Cohere nahi chalega — tab Auto ya Kilo (free) use karo.</p>`
+   :id==="requesty"?`<p class="note">Note: Paste your free Requesty key here (from app.requesty.ai, API Keys). Free models: 200 requests/day. Without a key Requesty will not run — use Auto or Kilo (free).</p>`:"");
  const i=s.querySelector("input"),st=s.querySelector("small"),rm=s.querySelector("button"),
   show=()=>{st.textContent=(id==="cloudflare"||id==="kilo")?"Free, no key needed":get("key_"+id)?"Key added ✓":"No key added";rm.hidden=id==="cloudflare"||id==="kilo"||!get("key_"+id)};
  if(id==="cloudflare"||id==="kilo"){i.hidden=true;s.querySelector("a").hidden=true}
@@ -2223,13 +2225,13 @@ const scanReview=()=>document.querySelectorAll("#chat .ai .acts:not([data-r])").
    const manual=get("pickModel"),first=$("pick").value;let r;
    if(manual){const[id,model]=manual.split("|");
     r=goodKey(id)?await direct(id,model,msgs,ctl.signal)
-     :await fetch(API,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:msgs,provider:id,model,purpose:"review",...(id==="nvidia"&&goodKey("nvidia")&&{userKey:get("key_nvidia")})})});}
+     :await fetch(API,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:msgs,provider:id,model,purpose:"review",...((id==="nvidia"||id==="requesty")&&goodKey(id)&&{userKey:get("key_"+id)})})});}
    else if(first==="custom"){const cu=JSON.parse(get("customAI","{}"));
     if(!get("key_custom")||!cu.u||!cu.m)throw Error("Custom AI requires name, API URL, model, and API key.");
     r=await direct("custom",cu.m,msgs,ctl.signal);}
    else if(first!=="auto"&&first!=="free"&&P[first]){
     r=goodKey(first)?await direct(first,P[first].m[0],msgs,ctl.signal)
-     :await fetch(API,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:msgs,provider:first,purpose:"review",...(first==="nvidia"&&goodKey("nvidia")&&{userKey:get("key_nvidia")})})});}
+     :await fetch(API,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:msgs,provider:first,purpose:"review",...((first==="nvidia"||first==="requesty")&&goodKey(first)&&{userKey:get("key_"+first)})})});}
    else r=await fetch(API,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:msgs,purpose:"review"})});
    if(!r.ok){const d=await r.json().catch(()=>({}));throw Error(why(r.status))}
    await stream(r,j=>{const c="t"in j||"a"in j?j:chunk(j);t+=c.a||"";if(j.e)throw Error(j.e)});
