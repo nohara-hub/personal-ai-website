@@ -439,7 +439,7 @@ export default {
     const byId = Object.fromEntries(PROVIDERS.map(p => [p[0], p]));
     const flat = list => list.map(([id, model]) => [...byId[id].slice(0, 3), model]);
     let attempts;
-    if (only) attempts = PROVIDERS.filter(x => x[0] === only).flatMap(([id, k, b, models]) => (onlyModel ? [onlyModel] : models).map(model => [id, k, b, model]));
+    if (only) attempts = PROVIDERS.filter(x => x[0] === only).flatMap(([id, k, b, models]) => (onlyModel && models.includes(onlyModel) ? [onlyModel, ...models.filter(m => m !== onlyModel)] : models).map(model => [id, k, b, model])); // stale/galat saved model (jaise :free suffix) kabhi upstream nahi jayega; sirf list ke sahi model
     else if (bada) {
       const hasFile = messages.some(m => m.role === "user" && m.file);
       const bigFirst = hasFile

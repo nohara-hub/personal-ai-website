@@ -1272,6 +1272,7 @@ async function send(toolQ,note){
  if(!toolQ)askNo?.();
  stopSpeak();
  const hidden=!!toolQ,q=toolQ||$("box").value.trim();
+ if(!hidden&&(q||pendingFile)&&!attachLoading){$("box").value="";grow()}
  if(!hidden&&!pendingFile&&kgStatusQ(q)&&await kgAnswer(q))return;
  if(!hidden&&attachLoading)return notice("Preparing attachment, please wait until it finishes");if(!q&&!pendingFile)return;if(!hidden){memN=0;memSent=false;noTool=!pendingFile&&isSmall(q);linuxOK=!blocksRun(q);runFinish();runReset();run={t0:Date.now(),items:[],plan:"",soch:"",busy:0}}
  view(false);if(!hist.length)$("chat").textContent="";
@@ -1309,7 +1310,7 @@ async function send(toolQ,note){
  const sentFile=hidden?null:pendingFile;
  if(sentFile?.zipData){const zd=sentFile.zipData;zd.saveKey=cur.length===36?cur:"last";zipMem.set(zd.saveKey,zd);zipMem.set("last",zd);window.__zipInfo={name:zd.name,count:zd.count,small:zd.small};if(zd.bg?.running)notice("ZIP sent. Full files are saving in the background ("+zd.bg.pct+"%); if the AI needs a file it can extract it immediately",6000);else zipSave(zd.saveKey,zd)}
  if(sentFile){pendingFile=null;hideAttachCard();$("file").value="";$("box").placeholder="Type a message…"}
- const first=$("pick").value,manual=get("pickModel");
+ const first=$("pick").value;let manual=get("pickModel");if(manual){const[_mid,_mm]=manual.split("|");if(!P[_mid]||!P[_mid].m.includes(_mm)){manual="";put("pickModel","");if(window.modelUI)modelUI()}}
  const SERVER=["gemini","groq","zai","kilo","nvidia","cohere","openrouter","requesty","mistral","cerebras","cloudflare"];
  let tries,error="";
  if(manual){const[id,model]=manual.split("|");tries=goodKey(id)?[[id,model],...(SERVER.includes(id)?[["server",id,model]]:[])]:[["server",id,model]]}
@@ -1518,9 +1519,9 @@ for(const[id,p]of Object.entries(P)){
    :id==="cohere"?`<p class="note">Note: Cohere ke liye apni free key yahan lagao (dashboard.cohere.com se milegi). Key na ho to Cohere nahi chalega — tab Auto ya Kilo (free) use karo.</p>`
    :id==="requesty"?`<p class="note">Note: Paste your free Requesty key here (from app.requesty.ai, API Keys). Free models: 200 requests/day. Without a key Requesty will not run — use Auto or Kilo (free).</p>`:"");
  const i=s.querySelector("input"),st=s.querySelector("small"),rm=s.querySelector("button"),
-  show=()=>{st.textContent=(id==="cloudflare"||id==="kilo")?"Free, no key needed":get("key_"+id)?"Key added ✓":"No key added";rm.hidden=id==="cloudflare"||id==="kilo"||!get("key_"+id)};
+  show=()=>{const has=!!get("key_"+id);st.textContent=(id==="cloudflare"||id==="kilo")?"Free, no key needed":has?"✓ Key added — saved":"No key added yet";st.style.cssText=has?"display:block;font-size:18px;font-weight:700;color:#16a34a;margin:4px 0":"display:block;font-size:14px;opacity:.75;margin:4px 0";rm.hidden=id==="cloudflare"||id==="kilo"||!has};
  if(id==="cloudflare"||id==="kilo"){i.hidden=true;s.querySelector("a").hidden=true}
- i.oninput=()=>{if(i.value.trim()){put("key_"+id,i.value.trim());$("pick").value=id;put("pick",id);put("pickModel","");if(window.modelUI)modelUI();show()}};
+ let keyT;i.oninput=()=>{if(i.value.trim()){put("key_"+id,i.value.trim());$("pick").value=id;put("pick",id);put("pickModel","");if(window.modelUI)modelUI();show();clearTimeout(keyT);keyT=setTimeout(()=>notice(p.n+": ✓ Key added — saved"),700)}};
  s.querySelector("button").onclick=()=>{i.value="";put("key_"+id,"");i.hidden=false;i.disabled=false;show();i.focus()};if(id!=="cloudflare"&&id!=="kilo")(window.__keyShow??=[]).push(()=>{i.hidden=false;i.disabled=false;show()});show();$("set").append(s);
 }
 {const s=el("section","");s.innerHTML=`<b>Add your own AI (custom)</b> <small></small><input placeholder="AI ka naam, jaise My AI"><input placeholder="API URL, jaise https://.../v1/chat/completions"><input placeholder="Model ka naam, exact likho"><input type="password" placeholder="Key chipkao, apne aap save ho jayegi" autocomplete="off"><button>Remove custom AI</button><p class="note">Sirf key se nahi chalta: sahi API URL aur exact model naam bhi chahiye. Upar wale box mein ye AI chunoge to sahi mein yehi AI baat karega, koi fake nahi.</p>`;

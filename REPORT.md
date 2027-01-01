@@ -1,3 +1,13 @@
+# Orin v108 — Requesty stale-model fix (2027-01-01)
+
+- Live Requesty /v1/models re-verified: exactly 4 price-0 models — google/gemma-4-31b-it, nvidia/nemotron-3-ultra-550b-a55b, nvidia/nemotron-3.5-lightning-30b-a3b, nvidia/nemotron-3-nano-omni-30b-a3b-reasoning. Error id nvidia/nemotron-3-nano-30b-a3b:free is NOT in catalog and NOT in code (stale saved selection).
+- Worker: requested model validated against provider list; invalid/stale id ignored, falls back to provider's listed models (never sent upstream, no 403 insufficient-credits from a paid/unknown id).
+- Client: saved manual model validated against P list, cleared if stale. Key status now big green "✓ Key added — saved" + notice. Composer clears immediately on send.
+- sw.js orin-v108. Rollback: v107 42a7c9c1. English UI, key sync/security unchanged.
+- NOT tested: real Requesty key chat on phone (owner key already in Settings; close/reopen + cache clear).
+
+---
+
 # Orin v107 — Requesty provider (2027-01-01)
 
 - Added Requesty (OpenAI-compatible, https://router.requesty.ai/v1) to worker PROVIDERS + index P selector + Settings key (key_requesty, same-ID sync via existing key_* rule) + Cloudflare secret REQUESTY_API_KEY support (env first, user key fallback, same as NVIDIA/Cohere).
